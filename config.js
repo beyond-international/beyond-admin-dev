@@ -20,7 +20,7 @@
     supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt1Z2xjZnd5dnBrc21jemJldXliIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNjcxODUsImV4cCI6MjEwNTc0MzE4NX0.9nz0L9EfpEMr9cNPOntYVQE1kCHhkLXqQ3bZ0sGNMQg',
     apiUrl: 'https://kuglcfwyvpksmczbeuyb.supabase.co/functions/v1/admin',
     schoolName: 'ビヨンド',
-    liffUrl: '',   // 本番の LIFF ができたら入れる（空の間は、スタッフの LINE の紐付けのリンクが作れない）
+    liffUrl: 'https://liff.line.me/2013082677-1kOMULv8',   // 本番の LIFF「Beyond レッスン予約」（2026-12-09 作成）。スタッフの LINE の紐付けのリンクに使う
     envLabel: '',
     devLogin: false,
   };
