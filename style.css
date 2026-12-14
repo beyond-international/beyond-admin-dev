@@ -220,9 +220,16 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
 .tt-times em { position: absolute; right: 4px; margin-top: 14px; font-style: normal; font-size: 10px; line-height: 1; color: #495057; background: #e9ecef; border-radius: 6px; padding: 2px 4px; }
 .tt-candnote { background: #f1f3f5; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; line-height: 1.6; }
 .tt-candnote .warn { color: var(--warn); }
-.ttm-cd { display: block; position: relative; height: 7px; margin-top: 2px; }
-.ttm-cd i { position: absolute; top: 0; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background: #343a40; border: 1px solid #343a40; }
-.ttm-cd i.m { background: #fff; border-color: #868e96; }
+/* スマホ幅の帯の下の候補（2026-12-14 にん「スマホもパッと見て」）：時間帯ごとに 1 行、時刻の札。黒＝画面に出る、白＝上限の外。虫食いは数だけ */
+.ttm-cl { display: block; margin-top: 5px; }
+.ttm-cb { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; font-size: 12px; line-height: 1.4; margin-top: 2px; padding-left: 2.9em; }
+.ttm-cb em { flex: 0 0 2.6em; margin-left: -2.9em; font-style: normal; font-size: 11px; color: var(--muted); }
+.ttm-cb i { font-style: normal; font-size: 12px; line-height: 16px; padding: 0 6px; border-radius: 9px; border: 1px solid #343a40; background: #343a40; color: #fff; white-space: nowrap; }
+.ttm-cb i.m { background: #fff; color: #495057; border-color: #868e96; }
+.ttm-cb small { font-size: 11px; color: #a0a8b0; white-space: nowrap; margin-left: 2px; }
+.ttm-cb.none { font-size: 11px; color: var(--muted); padding-left: 0; }
+/* スマホ幅だけの切り替え「一覧｜表」（日の表示）。パソコン幅ではいつも表なので出さない */
+.tabs.tt-spsw { display: none; }
 .ttd-cd { display: block; font-size: 12px; color: #343a40; line-height: 1.5; }
 .ttd-cd em { display: inline-block; font-style: normal; font-size: 10px; border-radius: 8px; padding: 0 6px; margin-right: 6px; background: #343a40; color: #fff; }
 .ttd-cd.m em { background: #fff; color: #495057; box-shadow: inset 0 0 0 1px #868e96; }
@@ -244,6 +251,12 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
   .tt-sp { display: block; }
   .tt-date { order: -1; width: 100%; margin-left: 0; }
   .legend i.k-fixed, .legend i.k-once, .legend i.k-class { background: var(--k); }   /* 帯の色（濃い色）に合わせる */
+  .tabs.tt-spsw { display: flex; margin-bottom: 8px; }
+  .tabs.tt-spsw button { flex: 1; padding: 5px 14px; }
+  /* 表（g=1）：横にスクロール。先生の列はスマホで読める幅に、高さは画面に合わせる */
+  .tt-spgrid .tt { grid-template-columns: 46px repeat(var(--tt-n), minmax(116px, 1fr)); }
+  .tt-spgrid .tt-wrap { max-height: calc(100vh - 150px); }
+  .tt-spgrid ~ .tt-legend i.k-fixed, .tt-spgrid ~ .tt-legend i.k-once, .tt-spgrid ~ .tt-legend i.k-class { background: var(--kbg); }   /* 表の札は薄い色 */
 }
 
 /* 時間割・週と月の表示（2026-12-14 段階 2）。帯は日の表示のスマホ幅（.ttm-bar）と同じ描き方を小さくしたもの（.mini）。
