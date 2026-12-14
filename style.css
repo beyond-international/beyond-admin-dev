@@ -335,3 +335,22 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
 .devbar { background: repeating-linear-gradient(45deg, #ffd24d, #ffd24d 14px, #ffe38a 14px, #ffe38a 28px); color: #4a3200; font-weight: 700; font-size: 13px; text-align: center; padding: 6px 12px; border-bottom: 2px solid #c98a00; }
 body.is-dev .topbar { background: #9a5a00; }
 body.is-dev .topbar .brand .env { font-size: 12px; font-weight: 700; opacity: 1; background: #ffd24d; color: #4a3200; border-color: #ffd24d; }
+
+/* シフトのページの下の 2 つの一覧（基本パターン・この月の休み・臨時出勤）だけ：先生のまとまりで背景を交互に、先生が変わるところに濃い線、2 行目からは先生の名前を薄く（2026-12-14。ほかの表は変えない） */
+table.tbl.shiftlist tbody tr.g0 { background: #fff; }
+table.tbl.shiftlist tbody tr.g1 { background: #f1f5fa; }
+table.tbl.shiftlist tbody tr.gfirst td { border-top: 2px solid #b9c6d4; }
+table.tbl.shiftlist tbody tr:first-child td { border-top: none; }
+table.tbl.shiftlist td.tn { font-weight: 700; }
+table.tbl.shiftlist td.tn.cont { font-weight: 400; color: #b3bbc4; }
+table.tbl.shiftlist tbody tr:hover { background: #fff6cc; }
+table.tbl.shiftlist tbody tr:hover td.tn.cont { color: var(--muted); }
+@media (max-width: 640px) {
+  /* カードの形：まとまりの色はカードの背景に。1 枚ずつ読むので先生の名前は薄くしない。先生が変わるカードの上に少し間 */
+  table.tbl.shiftlist.cards tr.g0 { background: #fff; }
+  table.tbl.shiftlist.cards tr.g1 { background: #f1f5fa; }
+  table.tbl.shiftlist.cards tr.gfirst { margin-top: 14px; border-top: 3px solid #b9c6d4; }
+  table.tbl.shiftlist.cards tr:first-child { margin-top: 0; }
+  table.tbl.shiftlist.cards tr.gfirst td { border-top: none; }
+  table.tbl.shiftlist.cards td.tn.cont { font-weight: 700; color: inherit; }
+}
