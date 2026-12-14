@@ -749,18 +749,43 @@
     return free;
   }
   /** API の応答から、表示する時間の範囲（出勤と予約の最小〜最大を 1 時間に丸める。なければ 10:00〜21:00）と、先生ごとの空き（出勤の中で予約のない 30 分以上）・本数を出す */
-  function ttCalc(r) {
-    var lo = null, hi = null;
+  function ttCalc(r, c) {
+    var lo = null, hi = null, cand = ttCandMerge(c);
     var teachers = r.teachers.map(function (t) {
       var on = t.slots.filter(function (s) { return s.here; }), other = t.slots.filter(function (s) { return !s.here; });
       t.slots.concat(t.bookings).forEach(function (x) { if (lo === null || x.start < lo) lo = x.start; if (hi === null || x.end > hi) hi = x.end; });
       var free = ttFree(on, t.bookings);
       var live = t.bookings.filter(function (b) { return b.state === '予約中'; });
-      return { id: t.id, name: t.name, active: t.active, off: t.off, offNote: t.offNote || '', on: on, other: other, bookings: t.bookings, free: free, count: live.length, absent: t.bookings.length - live.length,
+      return { id: t.id, name: t.name, active: t.active, off: t.off, offNote: t.offNote || '', on: on, other: other, bookings: t.bookings, free: free, count: live.length, absent: t.bookings.length - live.length, cand: cand ? (cand.by[t.id] || []) : null,
         first: t.bookings.length ? Math.min.apply(null, t.bookings.map(function (b) { return b.start; })) : null, last: t.bookings.length ? Math.max.apply(null, t.bookings.map(function (b) { return b.end; })) : null };
     });
     if (lo === null) { lo = 600; hi = 1260; }
-    return { date: r.date, store: r.store || '', from: Math.floor(lo / 60) * 60, to: Math.ceil(hi / 60) * 60, teachers: teachers };
+    return { date: r.date, store: r.store || '', from: Math.floor(lo / 60) * 60, to: Math.ceil(hi / 60) * 60, teachers: teachers, cand: cand };
+  }
+  // ----- いま出る候補（2026-12-14 にん。API timetable.candidates。日の表示にだけ重ねる。docs/screen-admin.md 11.7） -----
+  var TT_CAND = { s: '生徒さんの画面に出ます', m: '出してよい時刻ですが、上限に入らず画面に出ません', g: '虫食いの決まりで出しません' };
+  /** 候補の応答を、先生ごとの [{ start, k }]（k＝s 出る／m 上限の外／g 虫食い。開始順）にまとめる。店舗を絞っていないときは店舗ごとの結果を重ね、同じ時刻は「出る」を優先 */
+  function ttCandMerge(c) {
+    if (!c) return null;
+    var rank = { g: 1, m: 2, s: 3 }, by = {}, notes = [], line = [];
+    c.stores.forEach(function (st) {
+      if (st.note && notes.indexOf(st.note) < 0) notes.push(st.note);
+      st.lineBands.forEach(function (b) { if (line.indexOf(b) < 0) line.push(b); });
+      Object.keys(st.teachers).forEach(function (id) {
+        var t = st.teachers[id], m = by[id] = by[id] || {};
+        [['gaps', 'g'], ['more', 'm'], ['shown', 's']].forEach(function (x) { t[x[0]].forEach(function (v) { if (!m[v] || rank[x[1]] > rank[m[v]]) m[v] = x[1]; }); });
+      });
+    });
+    Object.keys(by).forEach(function (id) { var m = by[id]; by[id] = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { start: v, k: m[v] }; }); });
+    return { course: c.course, minutes: c.minutes, limit: c.limit, bands: c.bands, by: by, notes: notes, line: c.bands.map(function (b) { return b.name; }).filter(function (n) { return line.indexOf(n) >= 0; }) };
+  }
+  function ttCandTip(m, x) { return hm(x.start) + '〜' + hm(x.start + m.cand.minutes) + '　' + TT_CAND[x.k].replace('上限', '上限（時間帯ごとに ' + m.cand.limit + ' 件）'); }
+  /** 表の上の説明：だれの見え方か、受付前・締切後の注記、画面から予約できない時間帯 */
+  function ttCandNote(m) {
+    var c = m.cand; if (!c) return '';
+    return '<div class="tt-candnote"><b>候補：' + esc(c.course) + '</b> の方がこの日を選んだときに、生徒さんの画面に出る開始時刻です（' + esc(m.store || 'それぞれの店舗の生徒さん') + '。残り回数など、その方の事情は入りません）' +
+      c.notes.map(function (n) { return '<div class="warn">' + esc(n) + '</div>'; }).join('') +
+      (c.line.length ? '<div>この日、画面から予約できない時間帯：<b>' + esc(c.line.join('・')) + '</b>（LINE のメッセージで受付）</div>' : '') + '</div>';
   }
   function ttSum(t) { return t.off ? 'お休み' + (t.bookings.length ? '・予約 ' + t.bookings.length + ' 本' : '') : t.count + ' 本・空き ' + t.free.length + (t.absent ? '・欠席 ' + t.absent : ''); }
   function ttMarks(b) { return (b.online ? '<span class="tt-mk on">オンライン</span>' : '') + (b.state === '期限後欠席' ? '<span class="tt-mk ab">欠席</span>' : ''); }
@@ -772,12 +797,16 @@
     var box = function (cls, a, b, inner) { return '<div class="' + cls + '" style="top:' + y(a) + 'px;height:' + (y(b) - y(a)) + 'px">' + (inner || '') + '</div>'; };
     var hours = []; for (var h = m.from; h < m.to; h += 60) hours.push(h);
     var head = '<div class="tt-corner"></div>' + m.teachers.map(function (t) { return '<div class="tt-th' + (t.off ? ' off' : '') + '"><b>' + esc(t.name) + '</b>' + (t.active ? '' : ' <span class="tag">無効</span>') + '<span class="tt-sum">' + esc(ttSum(t)) + '</span></div>'; }).join('');
-    var times = '<div class="tt-times" style="height:' + y(m.to) + 'px">' + hours.map(function (h) { return '<span style="top:' + y(h) + 'px">' + hm(h) + '</span>'; }).join('') + '</div>';
+    var bands = m.cand ? m.cand.bands.filter(function (b) { return b.start > m.from && b.start < m.to; }) : [];
+    var times = '<div class="tt-times" style="height:' + y(m.to) + 'px">' + hours.map(function (h) { return '<span style="top:' + y(h) + 'px">' + hm(h) + '</span>'; }).join('') +
+      bands.map(function (b) { return '<em style="top:' + y(b.start) + 'px">' + esc(b.name) + '</em>'; }).join('') + '</div>';
     var cols = m.teachers.map(function (t) {
       return '<div class="tt-col' + (t.off ? ' off' : '') + '" style="height:' + y(m.to) + 'px">' +
         t.on.map(function (s) { return box('tt-on', s.start, s.end); }).join('') + t.other.map(function (s) { return box('tt-other', s.start, s.end, '<span>' + esc(s.store) + '</span>'); }).join('') + '<div class="tt-lines"></div>' +
         (t.off ? '<div class="tt-offlabel" title="' + esc(t.offNote) + '">お休み</div>' : '') +
         t.free.map(function (f) { return box('tt-free', f.start, f.end, '空き ' + hm(f.start) + '〜' + hm(f.end)); }).join('') +
+        bands.map(function (b) { return '<div class="tt-bandline" style="top:' + y(b.start) + 'px"></div>'; }).join('') +
+        (t.cand || []).map(function (x) { return '<span class="tt-cd ' + x.k + '" style="top:' + (y(x.start) + 1) + 'px" title="' + esc(ttCandTip(m, x)) + '">' + hm(x.start) + '</span>'; }).join('') +
         t.bookings.map(function (b) {
           return '<button type="button" class="tt-bk tt-open ' + ttCls(b) + (b.blocks ? '' : ' half') + '" data-id="' + esc(b.id) + '" style="top:' + y(b.start) + 'px;height:' + (y(b.end) - y(b.start) - 1) + 'px" title="' + esc(ttTip(b)) + '">' +
             '<span class="tt-t">' + hm(b.start) + '〜' + hm(b.end) + ttMarks(b) + '</span><b>' + esc(b.label) + '</b><span class="tt-c">' + esc(b.course) + '／' + esc(b.store) + '</span></button>';
@@ -794,7 +823,8 @@
     return '<div class="ttm" style="--ttm-step:' + pc(60) + '"><div class="ttm-scale">' + ticks + '</div>' + m.teachers.map(function (t) {
       return '<button type="button" class="ttm-row' + (t.off ? ' off' : '') + '" data-t="' + esc(t.id) + '"><span class="ttm-top"><b>' + esc(t.name) + (t.active ? '' : '（無効）') + '</b><span class="tt-sum">' + esc(ttSum(t)) + '</span></span>' +
         '<span class="ttm-bar">' + t.on.map(function (s) { return seg('on', s.start, s.end); }).join('') + t.other.map(function (s) { return seg('other', s.start, s.end); }).join('') +
-        t.bookings.map(function (b) { return seg('bk ' + ttCls(b), b.start, b.end); }).join('') + (t.off && !t.bookings.length ? '<em>お休み</em>' : '') + '</span></button>';
+        t.bookings.map(function (b) { return seg('bk ' + ttCls(b), b.start, b.end); }).join('') + (t.off && !t.bookings.length ? '<em>お休み</em>' : '') + '</span>' +
+        (m.cand ? '<span class="ttm-cd">' + (t.cand || []).filter(function (x) { return x.k !== 'g'; }).map(function (x) { return '<i class="' + x.k + '" style="left:' + pc(x.start - m.from) + '"></i>'; }).join('') + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
   /** 先生 1 人の 1 日：1 行目に出勤と「最初から最後まで」、その下に予約と空きを時間順の札で */
@@ -807,7 +837,12 @@
     return '<div class="ttd-head">' + back + '<b>' + esc(t.name) + '先生</b><span class="tt-sum">' + esc(ttSum(t)) + '</span></div>' +
       '<div class="ttd-info">' + esc(on + other + (t.first !== null ? '・最初から最後まで ' + ttDur(t.last - t.first) : '')) + '</div><div class="ttd">' +
       (items.length ? items.map(function (x) {
-        if (x.f) return '<div class="ttd-it free"><span class="ttd-time">' + hm(x.f.start) + '〜' + hm(x.f.end) + '</span><span class="ttd-main">空き</span></div>';
+        if (x.f) {
+          var cd = (t.cand || []).filter(function (c) { return c.start >= x.f.start && c.start < x.f.end; });
+          var row = function (k, label) { var l = cd.filter(function (c) { return c.k === k; }); return l.length ? '<span class="ttd-cd ' + k + '"><em>' + label + '</em>' + l.map(function (c) { return hm(c.start); }).join('・') + '</span>' : ''; };
+          return '<div class="ttd-it free"><span class="ttd-time">' + hm(x.f.start) + '〜' + hm(x.f.end) + '</span><span class="ttd-main">空き' +
+            (m.cand ? (cd.length ? row('s', '画面に出る') + row('m', '上限の外') + row('g', '虫食いで出さない') : '<span class="ttd-cd g"><em>候補なし</em></span>') : '') + '</span></div>';
+        }
         var b = x.b;
         return '<button type="button" class="ttd-it tt-open ' + ttCls(b) + '" data-id="' + esc(b.id) + '"><span class="ttd-time">' + hm(b.start) + '〜' + hm(b.end) + '</span><span class="ttd-main"><b>' + esc(b.label) + '</b><span class="tt-c">' + esc(b.course) + '／' + esc(b.store) + '</span></span>' +
           '<span class="ttd-kind">' + esc(b.kind) + ttMarks(b) + '</span></button>';
@@ -815,7 +850,8 @@
   }
   function ttLegend(m) {
     return '<div class="legend tt-legend"><span><i class="k-fixed"></i>固定</span><span><i class="k-once"></i>そのつどの予約</span><span><i class="k-class"></i>クラス</span><span><i class="lg-free"></i>空き（30 分以上）</span><span><i class="lg-off"></i>出勤なし・お休み</span>' +
-      (m.store ? '<span><i class="lg-other"></i>ほかの店舗で出勤</span>' : '') + '<span><span class="tt-mk ab">欠席</span> 期限後欠席</span></div>';
+      (m.store ? '<span><i class="lg-other"></i>ほかの店舗で出勤</span>' : '') + '<span><span class="tt-mk ab">欠席</span> 期限後欠席</span>' +
+      (m.cand ? '<span><span class="tt-cd lg s">13:00</span> 候補：画面に出る</span><span><span class="tt-cd lg m">13:00</span> 上限（時間帯ごとに ' + m.cand.limit + ' 件）の外</span><span><span class="tt-cd lg g">13:00</span> 虫食いで出さない</span>' : '') + '</div>';
   }
   // ----- 週・月の表示（2026-12-14 段階 2。API は timetable.range を 1 回。見るだけ） -----
   var TT_VIEWS = [['month', '月'], ['week', '週'], ['day', '日']];
@@ -935,12 +971,15 @@
   function pageTimetable() {
     var q = S.query, view = q.view === 'month' || q.view === 'week' ? q.view : 'day', unit = view === 'month' ? '月' : view === 'week' ? '週' : '日';
     var date = /^\d{4}-\d{2}-\d{2}$/.test(q.date || '') ? q.date : today(), store = q.store || '', tsel = q.t || '';
+    // 候補（日の表示だけ）：URL の c にコース名。週・月に切り替えても持ち回り、日に戻ると出る
+    var candCourses = S.me.courses.filter(function (x) { return x.active && x.name.indexOf('クラス') !== 0; }).map(function (x) { return x.name; });
+    var csel = candCourses.indexOf(q.c || '') >= 0 ? q.c : '';
     var span = view === 'day' ? null : ttSpan(view, date);
-    var key = span ? view + '|' + span.from + '|' + span.to + '|' + store + '|' + tsel : date + '|' + store;
+    var key = span ? view + '|' + span.from + '|' + span.to + '|' + store + '|' + tsel : date + '|' + store + '|' + csel;
     // keep＝同じ日・同じ店舗の中で、先生の 1 日を開く／一覧へ戻るとき。読み直さず、手元の応答で描く
     var keep = S.ttKeep && S.tt && S.tt.key === key; S.ttKeep = false;
     // 表示（月・週・日）は URL の view に持つ。日が既定なので、日のときは付けない（段階 1 の URL のまま）
-    var go = function (d, st, t, k, vw) { vw = vw || view; S.ttKeep = !!k; location.hash = '#timetable?' + (vw === 'day' ? '' : 'view=' + vw + '&') + 'date=' + d + (st ? '&store=' + encodeURIComponent(st) : '') + (t ? '&t=' + encodeURIComponent(t) : ''); };
+    var go = function (d, st, t, k, vw) { vw = vw || view; S.ttKeep = !!k; location.hash = '#timetable?' + (vw === 'day' ? '' : 'view=' + vw + '&') + 'date=' + d + (st ? '&store=' + encodeURIComponent(st) : '') + (t ? '&t=' + encodeURIComponent(t) : '') + (csel ? '&c=' + encodeURIComponent(csel) : ''); };
     var covers = function (t, st) { return !st || !(t.stores || []).length || t.stores.indexOf(st) >= 0; };
     var sub = view === 'month' ? '日ごとの予約の本数と込み具合。マスを押すと、その日の表示に移ります' : view === 'week' ? '先生ごとの 1 週間の出勤と予約。マスを押すと、その日の表示に移ります' : 'その日の先生ごとの出勤と予約。予約の札を押すと、日時変更・キャンセルなどができます';
     var label = view === 'month' ? date.substring(0, 4) + '年' + (+date.substring(5, 7)) + '月' : view === 'week' ? fmtD(span.from) + '〜' + fmtD(span.to) : fmtD(date);
@@ -949,6 +988,7 @@
       '<button type="button" class="btn sub small" id="prev">‹ 前の' + unit + '</button><input type="date" id="date" value="' + esc(date) + '"><button type="button" class="btn sub small" id="next">次の' + unit + ' ›</button><button type="button" class="btn sub small" id="tod">今日</button>' +
       '<select id="store"><option value="">店舗：すべて</option>' + opts(S.me.stores.filter(function (s) { return s.active || s.name === store; }).map(function (s) { return s.name; }), store) + '</select>' +
       '<select id="tsel"><option value="">先生：すべて</option>' + opts(S.me.teachers.filter(function (t) { return (t.active && covers(t, store)) || t.id === tsel; }), tsel, function (t) { return t.name + (t.active ? '' : '（無効）'); }, function (t) { return t.id; }) + '</select>' +
+      (view === 'day' ? '<select id="csel"><option value="">候補：出さない</option>' + opts(candCourses, csel, function (x) { return '候補：' + x; }) + '</select>' : '') +
       '<b class="tt-date">' + esc(label) + '</b></div><div id="tt" class="loading">読み込み中…</div>');
     $$('.tt-views button', v).forEach(function (b) { b.onclick = function () { go(date, store, tsel, false, b.dataset.v); }; });
     $('#prev').onclick = function () { go(ttMove(view, date, -1), store, tsel); }; $('#next').onclick = function () { go(ttMove(view, date, 1), store, tsel); };
@@ -957,6 +997,7 @@
     // 店舗を変えたとき：日の表示は先生の絞りを外す（段階 1 のまま）。週・月は、その先生が新しい店舗の担当なら絞ったまま
     $('#store').onchange = function () { var st = $('#store').value, t = S.me.teachers.find(function (x) { return x.id === tsel; }); go(date, st, span && t && covers(t, st) ? tsel : ''); };
     $('#tsel').onchange = function () { go(date, store, $('#tsel').value, !span); };
+    if ($('#csel')) $('#csel').onchange = function () { csel = $('#csel').value; go(date, store, tsel); };
 
     // ----- 週・月 -----
     var drawRange = function (r) {
@@ -990,13 +1031,13 @@
     }
 
     // ----- 日（段階 1 のまま） -----
-    var draw = function (r) {
-      var box = $('#tt'), m = ttCalc(r), all = [], old = $('.tt-wrap', box), sx = old ? old.scrollLeft : 0, sy = old ? old.scrollTop : 0;
+    var draw = function (r, c) {
+      var box = $('#tt'), m = ttCalc(r, c), all = [], old = $('.tt-wrap', box), sx = old ? old.scrollLeft : 0, sy = old ? old.scrollTop : 0;
       m.teachers.forEach(function (t) { all = all.concat(t.bookings); });
       box.className = '';
-      if (tsel) box.innerHTML = ttDay(m, m.teachers.find(function (t) { return t.id === tsel; }));
+      if (tsel) box.innerHTML = ttCandNote(m) + ttDay(m, m.teachers.find(function (t) { return t.id === tsel; })) + (m.cand ? ttLegend(m) : '');
       else if (!m.teachers.length) box.innerHTML = '<div class="card muted">この日は、' + esc(store ? store + 'の' : '') + '出勤も予約もありません</div>';
-      else box.innerHTML = '<div class="tt-pc">' + ttGrid(m) + '</div><div class="tt-sp">' + ttBars(m) + '</div>' + ttLegend(m) + '<div class="muted small">先生 ' + m.teachers.length + ' 人・予約 ' + all.length + ' 本</div>';
+      else box.innerHTML = ttCandNote(m) + '<div class="tt-pc">' + ttGrid(m) + '</div><div class="tt-sp">' + ttBars(m) + '</div>' + ttLegend(m) + '<div class="muted small">先生 ' + m.teachers.length + ' 人・予約 ' + all.length + ' 本</div>';
       if ($('.tt-wrap', box)) { $('.tt-wrap', box).scrollLeft = sx; $('.tt-wrap', box).scrollTop = sy; }   // 読み直しても、表の中の見ていた位置のまま
       // 札を押す → 予約の窓（予約の一覧の行と同じ操作）。済んだら読み直す。空きは押しても何もしない（予約の追加は段階 3）
       $$('.tt-open', box).forEach(function (el) { el.onclick = function () { bookingDialog(all.find(function (b) { return b.id === el.dataset.id; }), load); }; });
@@ -1004,13 +1045,16 @@
       if ($('#ttback')) $('#ttback').onclick = function () { go(date, store, '', true); };
     };
     var load = function () {
-      api('timetable.day', { date: date, store: store }).then(function (r) {
+      // 候補を出すときは、予約と候補を一緒に読む（予約を直したあとの読み直しでも、候補を読み直す）
+      Promise.all([api('timetable.day', { date: date, store: store }), csel ? api('timetable.candidates', { date: date, store: store, course: csel }) : null]).then(function (rs) {
+        var r = rs[0], c = rs[1];
         if (!v.isConnected) return;   // 別の画面・別の日に移ったあとに届いた応答は捨てる
-        if (!r.ok) { $('#tt').className = ''; $('#tt').innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
-        S.tt = { key: key, data: r }; draw(r);
+        var bad = !r.ok ? r : c && !c.ok ? c : null;
+        if (bad) { $('#tt').className = ''; $('#tt').innerHTML = '<div class="msg err">' + esc(bad.error) + '</div>'; return; }
+        S.tt = { key: key, data: r, cand: c }; draw(r, c);
       });
     };
-    if (keep) draw(S.tt.data); else load();
+    if (keep) draw(S.tt.data, S.tt.cand); else load();
   }
 
   // ---------- 実績一覧（仕様書 12章）と Excel（設計書 12章：まとめ＋先生ごとのシート） ----------

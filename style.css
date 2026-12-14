@@ -211,6 +211,23 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
 .ttm-bar i.bk.absent { opacity: .45; }
 .ttm-bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; right: 0; pointer-events: none; background: repeating-linear-gradient(to right, transparent 0, transparent calc(var(--ttm-step) - 1px), rgba(40, 60, 80, .22) calc(var(--ttm-step) - 1px), rgba(40, 60, 80, .22) var(--ttm-step)); }
 .ttm-bar em { position: absolute; top: 0; bottom: 0; left: 0; right: 0; text-align: center; font-style: normal; font-size: 11px; line-height: 20px; color: var(--muted); }
+/* 時間割：いま出る候補（2026-12-14。日の表示に重ねる）。s＝画面に出る、m＝上限の外、g＝虫食いで出さない。予約の色（青・緑・橙）と混ざらないよう、濃い灰色で */
+.tt-cd { position: absolute; right: 5px; z-index: 1; font-size: 10px; line-height: 13px; height: 15px; padding: 0 5px; border-radius: 8px; border: 1px solid #343a40; background: #343a40; color: #fff; white-space: nowrap; cursor: default; }
+.tt-cd.m { background: #fff; color: #495057; border-color: #868e96; }
+.tt-cd.g { background: transparent; color: #a0a8b0; border-color: transparent; text-decoration: line-through; }
+.tt-cd.lg { position: static; display: inline-block; vertical-align: middle; }
+.tt-bandline { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dotted #8a94a0; pointer-events: none; }
+.tt-times em { position: absolute; right: 4px; margin-top: 14px; font-style: normal; font-size: 10px; line-height: 1; color: #495057; background: #e9ecef; border-radius: 6px; padding: 2px 4px; }
+.tt-candnote { background: #f1f3f5; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; line-height: 1.6; }
+.tt-candnote .warn { color: var(--warn); }
+.ttm-cd { display: block; position: relative; height: 7px; margin-top: 2px; }
+.ttm-cd i { position: absolute; top: 0; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background: #343a40; border: 1px solid #343a40; }
+.ttm-cd i.m { background: #fff; border-color: #868e96; }
+.ttd-cd { display: block; font-size: 12px; color: #343a40; line-height: 1.5; }
+.ttd-cd em { display: inline-block; font-style: normal; font-size: 10px; border-radius: 8px; padding: 0 6px; margin-right: 6px; background: #343a40; color: #fff; }
+.ttd-cd.m em { background: #fff; color: #495057; box-shadow: inset 0 0 0 1px #868e96; }
+.ttd-cd.g, .ttd-cd.g em { color: #a0a8b0; background: transparent; }
+.ttd-cd.g em { padding-left: 0; }
 /* 先生 1 人の 1 日（札の一覧） */
 .ttd-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
 .ttd-head b { font-size: 16px; }
