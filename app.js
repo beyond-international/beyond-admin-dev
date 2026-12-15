@@ -818,7 +818,7 @@
       });
     });
     Object.keys(by).forEach(function (id) { var m = by[id]; by[id] = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { start: v, k: m[v] }; }); });
-    return { course: c.course, minutes: c.minutes, limit: c.limit, bands: c.bands, by: by, notes: notes, line: c.bands.map(function (b) { return b.name; }).filter(function (n) { return line.indexOf(n) >= 0; }) };
+    return { course: c.course, minutes: c.minutes, limit: c.limit, noGaps: c.noGaps, bands: c.bands, by: by, notes: notes, line: c.bands.map(function (b) { return b.name; }).filter(function (n) { return line.indexOf(n) >= 0; }) };
   }
   function ttCandTip(m, x) { return hm(x.start) + '〜' + hm(x.start + m.cand.minutes) + '　' + TT_CAND[x.k].replace('上限', '上限（時間帯ごとに ' + m.cand.limit + ' 件）'); }
   /** 表の上の説明：だれの見え方か、受付前・締切後の注記、画面から予約できない時間帯 */
@@ -903,7 +903,7 @@
   function ttLegend(m) {
     return '<div class="legend tt-legend"><span><i class="k-fixed"></i>固定</span><span><i class="k-once"></i>そのつどの予約</span><span><i class="k-class"></i>クラス</span><span><i class="lg-free"></i>空き（30 分以上）</span><span><i class="lg-off"></i>出勤なし・お休み</span>' +
       (m.store ? '<span><i class="lg-other"></i>ほかの店舗で出勤</span>' : '') + '<span><span class="tt-mk ab">欠席</span> 期限後欠席</span>' +
-      (m.cand ? '<span><span class="tt-cd lg s">13:00</span> 候補：画面に出る</span><span><span class="tt-cd lg m">13:00</span> 上限（時間帯ごとに ' + m.cand.limit + ' 件）の外</span><span><span class="tt-cd lg g">13:00</span> 虫食いで出さない</span>' : '') + '</div>';
+      (m.cand ? '<span><span class="tt-cd lg s">13:00</span> 候補：画面に出る</span>' + (m.cand.limit ? '<span><span class="tt-cd lg m">13:00</span> 上限（時間帯ごとに ' + m.cand.limit + ' 件）の外</span>' : '') + (m.cand.noGaps ? '<span><span class="tt-cd lg g">13:00</span> 虫食いで出さない</span>' : '') : '') + '</div>';
   }
   // ----- 週・月の表示（2026-12-14 段階 2。API は timetable.range を 1 回。見るだけ） -----
   var TT_VIEWS = [['month', '月'], ['week', '週'], ['day', '日']];
