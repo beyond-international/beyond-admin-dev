@@ -805,6 +805,13 @@
   }
   // ----- いま出る候補（2026-12-14 にん。API timetable.candidates。日の表示にだけ重ねる。docs/screen-admin.md 11.7） -----
   var TT_CAND = { s: '生徒さんの画面に出ます', m: '出してよい時刻ですが、上限に入らず画面に出ません', g: '虫食いの決まりで出しません' };
+  /** more（白い札）の言葉：件数の上限の外か、画面に出す刻み（2026-12-16。logic-teian.md 12.1）の間か。どちらも効いていれば両方。short＝一覧の見出し用 */
+  function ttMoreText(c, short) {
+    var a = [];
+    if (c.limit) a.push(short ? '上限の外' : '上限（時間帯ごとに ' + c.limit + ' 件）の外');
+    if (c.showStep) a.push(c.showStep + ' 分刻みの間' + (short ? '' : 'の時刻'));
+    return (a.join('・') || '上限の外') + (short ? '' : '（画面に出ません）');
+  }
   /** 候補の応答を、先生ごとの [{ start, k }]（k＝s 出る／m 上限の外／g 虫食い。開始順）にまとめる。店舗を絞っていないときは店舗ごとの結果を重ね、同じ時刻は「出る」を優先 */
   function ttCandMerge(c) {
     if (!c) return null;
@@ -818,9 +825,9 @@
       });
     });
     Object.keys(by).forEach(function (id) { var m = by[id]; by[id] = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { start: v, k: m[v] }; }); });
-    return { course: c.course, minutes: c.minutes, limit: c.limit, noGaps: c.noGaps, bands: c.bands, by: by, notes: notes, line: c.bands.map(function (b) { return b.name; }).filter(function (n) { return line.indexOf(n) >= 0; }) };
+    return { course: c.course, minutes: c.minutes, limit: c.limit, noGaps: c.noGaps, showStep: c.showStep || 0, bands: c.bands, by: by, notes: notes, line: c.bands.map(function (b) { return b.name; }).filter(function (n) { return line.indexOf(n) >= 0; }) };
   }
-  function ttCandTip(m, x) { return hm(x.start) + '〜' + hm(x.start + m.cand.minutes) + '　' + TT_CAND[x.k].replace('上限', '上限（時間帯ごとに ' + m.cand.limit + ' 件）'); }
+  function ttCandTip(m, x) { return hm(x.start) + '〜' + hm(x.start + m.cand.minutes) + '　' + (x.k === 'm' ? ttMoreText(m.cand) : TT_CAND[x.k]); }
   /** 表の上の説明：だれの見え方か、受付前・締切後の注記、画面から予約できない時間帯 */
   function ttCandNote(m) {
     var c = m.cand; if (!c) return '';
@@ -868,7 +875,7 @@
         (m.cand ? ttBarCand(m, t) : '') + '</button>';
     }).join('') + '</div>';
   }
-  /** スマホ幅の帯の下：候補の時刻を時間帯ごとに 1 行の札で（黒＝画面に出る、白＝上限の外）。虫食いで出さない時刻は数だけ。時刻は押した先の 1 日で見られる */
+  /** スマホ幅の帯の下：候補の時刻を時間帯ごとに 1 行の札で（黒＝画面に出る、白＝画面に出ない時刻＝上限の外か、画面に出す刻みの間）。虫食いで出さない時刻は数だけ。時刻は押した先の 1 日で見られる */
   function ttBarCand(m, t) {
     var cd = t.cand || [], seen = cd.filter(function (x) { return x.k !== 'g'; });
     var gaps = function (l) { var n = l.filter(function (x) { return x.k === 'g'; }).length; return n ? '<small>出さない ' + n + ' 件</small>' : ''; };
@@ -893,7 +900,7 @@
           var cd = (t.cand || []).filter(function (c) { return c.start >= x.f.start && c.start < x.f.end; });
           var row = function (k, label) { var l = cd.filter(function (c) { return c.k === k; }); return l.length ? '<span class="ttd-cd ' + k + '"><em>' + label + '</em>' + l.map(function (c) { return hm(c.start); }).join('・') + '</span>' : ''; };
           return '<div class="ttd-it free"><span class="ttd-time">' + hm(x.f.start) + '〜' + hm(x.f.end) + '</span><span class="ttd-main">空き' +
-            (m.cand ? (cd.length ? row('s', '画面に出る') + row('m', '上限の外') + row('g', '虫食いで出さない') : '<span class="ttd-cd g"><em>候補なし</em></span>') : '') + '</span></div>';
+            (m.cand ? (cd.length ? row('s', '画面に出る') + row('m', ttMoreText(m.cand, true)) + row('g', '虫食いで出さない') : '<span class="ttd-cd g"><em>候補なし</em></span>') : '') + '</span></div>';
         }
         var b = x.b;
         return '<button type="button" class="ttd-it tt-open ' + ttCls(b) + '" data-id="' + esc(b.id) + '"><span class="ttd-time">' + hm(b.start) + '〜' + hm(b.end) + '</span><span class="ttd-main"><b>' + esc(b.label) + '</b><span class="tt-c">' + esc(b.course) + '／' + esc(b.store) + '</span></span>' +
@@ -903,7 +910,7 @@
   function ttLegend(m) {
     return '<div class="legend tt-legend"><span><i class="k-fixed"></i>固定</span><span><i class="k-once"></i>そのつどの予約</span><span><i class="k-class"></i>クラス</span><span><i class="lg-free"></i>空き（30 分以上）</span><span><i class="lg-off"></i>出勤なし・お休み</span>' +
       (m.store ? '<span><i class="lg-other"></i>ほかの店舗で出勤</span>' : '') + '<span><span class="tt-mk ab">欠席</span> 期限後欠席</span>' +
-      (m.cand ? '<span><span class="tt-cd lg s">13:00</span> 候補：画面に出る</span>' + (m.cand.limit ? '<span><span class="tt-cd lg m">13:00</span> 上限（時間帯ごとに ' + m.cand.limit + ' 件）の外</span>' : '') + (m.cand.noGaps ? '<span><span class="tt-cd lg g">13:00</span> 虫食いで出さない</span>' : '') : '') + '</div>';
+      (m.cand ? '<span><span class="tt-cd lg s">13:00</span> 候補：画面に出る</span>' + (m.cand.limit || m.cand.showStep ? '<span><span class="tt-cd lg m">13:15</span> ' + esc(ttMoreText(m.cand)) + '</span>' : '') + (m.cand.noGaps ? '<span><span class="tt-cd lg g">13:00</span> 虫食いで出さない</span>' : '') : '') + '</div>';
   }
   // ----- 週・月の表示（2026-12-14 段階 2。API は timetable.range を 1 回。見るだけ） -----
   var TT_VIEWS = [['month', '月'], ['week', '週'], ['day', '日']];
