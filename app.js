@@ -50,6 +50,9 @@
     return '<div class="checks">' + list.map(function (x) { var v = valueOf ? valueOf(x) : x, l = labelOf ? labelOf(x) : x; return '<label><input type="checkbox" name="' + esc(name) + '" value="' + esc(v) + '"' + ((cur || []).indexOf(v) >= 0 ? ' checked' : '') + '>' + esc(l) + '</label>'; }).join('') + '</div>';
   }
   function fixedText(s) { return (s.fixedSlots || []).map(function (f) { return f.weekday + ' ' + f.start + ' ' + teacherName(f.teacherId) + (f.weeks && f.weeks.length ? '（第' + f.weeks.join('・') + '）' : ''); }).join('／'); }
+  /** 「回数を出さない」の札（名簿の hide_count。そのつどお支払いの方。2026-12-15） */
+  var HIDE_COUNT_TIP = '残り回数を生徒さんの画面に出さない（そのつどお支払いの方。月の回数は 1 か月に取れる上限・翌月に持ち越さない）';
+  function hideCountTag(s) { return s && s.hideCount ? ' <span class="tag blue" title="' + esc(HIDE_COUNT_TIP) + '">回数を出さない</span>' : ''; }
   function tags(list) { var color = { '同期待ち': 'yellow', '枠外': 'red', '休会中': 'orange', '退会': 'orange', '要望あり': 'blue', '回数戻し済': '', 'LINE未連携': '', '休会6か月超': 'orange', '要確認': 'red' }; return (list || []).map(function (t) { return '<span class="tag ' + (color[t] || 'green') + '">' + esc(t) + '</span>'; }).join(''); }
   function toast(msg, kind) {
     var el = document.createElement('div'); el.className = 't' + (kind === 'err' ? ' err' : ''); el.textContent = msg;
@@ -311,7 +314,7 @@
             return '<tr class="click ' + (s.status === '在籍' ? '' : 'dim') + '" data-id="' + esc(s.id) + '"><td>' + esc(s.id) + '</td><td class="nowrap">' + esc(s.family + ' ' + s.given) + '</td><td class="nowrap">' + esc(s.kana) + (s.kana2 ? '<br>' + esc(s.kana2) : '') + '</td><td>' + esc(s.store) + '</td><td class="nowrap">' + esc(s.course) + '</td><td>' + esc(s.status) + '</td>' +
               '<td class="num">' + s.remaining + '／' + s.advance + '</td><td class="small">' + esc(fixedText(s)) + '</td>' +
               '<td class="num nowrap">' + (s.monthBooked ? esc(mb) : '<span class="tag red">' + esc(mb) + '</span>') + '</td>' +
-              '<td class="small">' + (s.lineLinked ? '連携済 ' + esc(s.lineLinkedOn) + (s.lineLinked2 ? '<br>2つ目 ' + esc(s.lineLinkedOn2) : '') : '<span class="muted">未連携</span>') + '</td><td>' + tags(s.flags) + '</td></tr>';
+              '<td class="small">' + (s.lineLinked ? '連携済 ' + esc(s.lineLinkedOn) + (s.lineLinked2 ? '<br>2つ目 ' + esc(s.lineLinkedOn2) : '') : '<span class="muted">未連携</span>') + '</td><td>' + tags(s.flags) + hideCountTag(s) + '</td></tr>';
           }).join('') + '</tbody></table><div class="muted small" style="padding:6px">' + r.students.length + ' 人</div>' : '<div class="muted" style="padding:8px">該当する生徒がいません</div>');
         $$('tr.click', $('#list')).forEach(function (tr) { tr.onclick = function () { if (isNarrow()) studentQuickView(tr.dataset.id, load); else studentDialog(tr.dataset.id, load); }; });   // スマホ幅は見るだけの窓（2026-10-19）
       });
@@ -338,7 +341,7 @@
       var lines = (r.lines || []).map(function (l) { return (r.lines.length > 1 ? l.slot + 'つ目 ' : '') + esc(l.linkedOn) + (l.lineName ? '（' + esc(l.lineName) + '）' : ''); }).join('<br>') || (s.lineLinked ? '連携済み ' + esc(s.lineLinkedOn) : '<span class="muted">未連携</span>');
       var up = (r.upcoming || []).slice(0, 5).map(function (b) { return '<div>' + fmtD(b.date) + ' ' + hm(b.start) + '　' + esc(b.teacherName) + '先生' + (b.online ? '（オンライン）' : '') + '</div>'; }).join('');
       openModal({ title: s.family + ' ' + s.given + '　' + s.id, size: 'narrow',
-        body: '<div style="margin-bottom:6px">' + esc(s.kana) + (s.kana2 ? '／' + esc(s.kana2) : '') + '　<span class="muted">' + esc(s.store) + '・' + esc(s.course || 'コース確認中') + '</span>' + (s.status !== '在籍' ? ' <span class="tag orange">' + esc(s.status) + '</span>' : '') + '</div>' +
+        body: '<div style="margin-bottom:6px">' + esc(s.kana) + (s.kana2 ? '／' + esc(s.kana2) : '') + '　<span class="muted">' + esc(s.store) + '・' + esc(s.course || 'コース確認中') + '</span>' + (s.status !== '在籍' ? ' <span class="tag orange">' + esc(s.status) + '</span>' : '') + hideCountTag(s) + '</div>' +
           kv('残り回数／先使い', '<b style="font-size:18px">' + s.remaining + '</b>／' + s.advance) +
           kv('月の回数', esc(s.monthlyCount)) + kv('固定枠', esc(fixedText(s)) || '<span class="muted">なし</span>') + kv('LINE', lines) +
           '<div style="padding:6px 0"><div class="muted small">これからの予約（' + (r.upcoming || []).length + ' 件）</div>' + (up || '<span class="muted">なし</span>') + '</div>' +
@@ -370,6 +373,9 @@
         '<div class="field full"><label>希望の先生</label>' + checks('preferredTeachers', tAct, s.preferredTeachers, function (t) { return t.name; }, function (t) { return t.id; }) + '<div class="hint">生徒さんの予約画面で、最初から選ばれている先生（固定枠の先生も最初から選ばれます）。生徒さんは画面で変えられます</div></div>' +
         '<div class="field full"><label>固定枠（複数可。対象週は「第」の数字にチェック、空＝毎週）</label><div id="fixedRows"></div><button type="button" class="btn sub" id="fixedAdd">＋ 固定枠を足す</button>' +
         '<div class="hint">曜日・時間・先生の3つで1本。隔週なら第1・3のように。連続の2枠は2本に分けて入れます。変更は翌月分から反映されます</div></div>' +
+        // 残り回数を生徒さんの画面に出さない（2026-12-15 社長・にん。そのつどお支払いの方）。name を付けず、保存のときに d.hideCount に入れる
+        '<div class="field full"><label><input type="checkbox" id="hideCount"' + (s.hideCount ? ' checked' : '') + '> 残り回数を生徒さんの画面に出さない（そのつどお支払いの方。月の回数は 1 か月に取れる上限になり、翌月に持ち越しません）</label>' +
+        '<div class="hint">生徒さんの画面に「あと n 回」などが出なくなります。予約の手順はほかの方と同じで、月の回数まで取れます。上限に達すると「これ以上のご予約は、LINE のメッセージでご連絡ください」と出ます。ご請求は「実績」で数えてください</div></div>' +
         '<div class="field full"><label>備考</label><textarea name="note">' + esc(s.note) + '</textarea></div></form>' +
         (isNew ? '' : '<div class="readonly-box" style="margin-top:10px"><span>生徒ID <b>' + esc(s.id) + '</b></span><span>残り回数 <b>' + s.remaining + '</b>／先使い <b>' + s.advance + '</b></span><span>回数付与済み月 <b>' + esc(s.grantedMonth) + '</b></span>' +
           '<span>LINE <b>' + (s.lineLinked ? (data.lines || []).map(function (l) { return (data.lines.length > 1 ? l.slot + 'つ目 ' : '連携済み ') + esc(l.linkedOn) + (l.lineName ? '（' + esc(l.lineName) + '）' : ''); }).join('／') || '連携済み ' + esc(s.lineLinkedOn) : '未連携') + '</b></span><span>在籍状況変更日 <b>' + esc(s.statusChangedOn || '—') + '</b></span><span>今日以降の予約 <b>' + data.upcoming.length + ' 件</b></span><span>登録 <b>' + fmtDT(s.createdAt) + '</b></span><span>更新 <b>' + fmtDT(s.updatedAt) + '</b></span></div>' +
@@ -406,7 +412,7 @@
           };
           $('#requestDate', bg).onchange = autoApply; $('#requestKind', bg).onchange = autoApply;
           $('.save', bg).onclick = function () {
-            var d = formData(form); if (!isNew) d.studentId = id; d.fixedSlots = readFixed();
+            var d = formData(form); if (!isNew) d.studentId = id; d.fixedSlots = readFixed(); d.hideCount = $('#hideCount', bg).checked;
             var go = function () {
               busy($('.save', bg), true);
               api('students.save', d).then(function (r) {
