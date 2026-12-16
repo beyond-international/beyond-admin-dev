@@ -232,6 +232,8 @@
           extra + '</div>' +
           '<div class="row" style="gap:6px"><input type="text" class="sid" placeholder="生徒ID（S0123）" style="width:140px"><button type="button" class="btn small sub byid" data-r="' + p.id + '">ID で承認</button>' +
           '<button type="button" class="btn small sub addap" data-r="' + p.id + '">名簿に追加して承認</button><button type="button" class="btn small danger rej" data-r="' + p.id + '">却下</button></div></div>' +
+          // 名簿の読みはローマ字から作ったものが多い。承認のときに生徒さんの入れた読みへ直す（2026-12-16。はじめからオン。打ち間違いに見えるときだけ外す）
+          '<label class="small" style="display:block;margin-top:6px"><input type="checkbox" class="fixk" checked> 承認するとき、名簿の読みも「' + esc(p.kana) + '」に直す <span class="muted">（打ち間違いに見えるときは外す。ペアの行は直りません）</span></label>' +
           '<div style="margin-top:8px">' + cands + '</div></div>';
       }).join('') : '<div class="card muted">確認待ちはありません</div>';
       var rec = r.recent.length ? '<table class="tbl"><thead><tr><th>確認済み</th><th>登録</th><th>LINE の表示名</th><th></th><th>紐付いた生徒</th><th>フリガナ</th><th>店舗</th><th>生徒が入れた名前</th><th>方法</th><th></th></tr></thead><tbody>' + r.recent.map(function (x) {
@@ -245,7 +247,8 @@
         '<h3>確認待ち（' + r.pending.length + ' 件）</h3><div class="muted small" style="margin-bottom:8px">フリガナで1人に決まらなかった登録です（同じフリガナが2人以上・名簿にない・別の LINE で登録済み）。候補から選んで承認すると、その生徒さんに LINE が紐付きます。生徒さんは次に LINE を開いたときから使えます（通知は送りません）。</div>' + pend +
         '<h3 style="margin-top:20px">新規登録（未確認 ' + r.uncheckedCount + ' 件）</h3><div class="muted small" style="margin-bottom:8px">フリガナで1人に決まって、その場で登録された生徒さんです（登録は止めていません）。LINE の表示名と紐付いた生徒さんを見比べて、合っていれば「確認済み」にチェック。心当たりがなければ「紐付けを解除」。未確認のものは日数に関係なく残り、確認済みは30日で消えます。</div><div class="card">' + rec + '</div>';
       var approve = function (rid, sid, replace) {
-        return api('registrations.approve', { id: rid, studentId: sid, replace: !!replace }).then(function (x) {
+        var fixk = $('.card[data-r="' + rid + '"] .fixk', v);
+        return api('registrations.approve', { id: rid, studentId: sid, replace: !!replace, fixKana: !!(fixk && fixk.checked) }).then(function (x) {
           if (!x.ok && x.code === 'linked') {
             return confirmBox('別の LINE から付け替え', x.error + '\nこの申し込みの LINE に付け替えますか？', '付け替える', true).then(function (yes) { if (yes) return approve(rid, sid, true); });
           }
