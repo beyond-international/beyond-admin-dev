@@ -8,6 +8,7 @@
 | app.js | 全画面（ログイン、ホーム、生徒、先生〔写真〕、シフト、予約〔まとめて実行〕、実績〔Excel〕、設定、ログ、スタッフ） |
 | style.css | 見た目（PC 幅） |
 | config.js | Supabase の URL・anon キー・API の URL（公開されてよい値だけ。anon キーは公開用で、データ API は閉じてある） |
+| connect.html・connect.js | Claude とつなぐときの同意の画面（2026-12-16。Supabase Auth の OAuth サーバーの Authorization path に指定する。docs/ai-uketsuke.md 7 章） |
 
 ## 置き場と URL
 
