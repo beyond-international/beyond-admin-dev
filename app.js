@@ -191,7 +191,7 @@
       if (!r.ok) { v.innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
       var sync = r.sync.pending ? '<div class="msg warn">カレンダーへの書き出しが <b>' + r.sync.pending + ' 件</b> 待ちです（2分おきに自動で再試行します）。 <button type="button" class="btn small sub" id="retry">今すぐ再試行</button>' +
         (r.sync.failing.length ? '<br>失敗が続いているもの：' + r.sync.failing.map(function (f) { return esc(f.bookingId) + '（' + esc(f.target) + '・' + f.attempts + '回）' + esc(f.error); }).join('／') : '') + '</div>' : '';
-      var runs = (r.jobRuns || []).length ? '<table class="tbl"><thead><tr><th>日付</th><th>開始</th><th>終了</th><th>結果</th></tr></thead><tbody>' + r.jobRuns.map(function (j) { return '<tr><td class="nowrap">' + fmtD(j.date) + '</td><td class="nowrap">' + fmtDT(j.startedAt) + '</td><td class="nowrap">' + (j.finishedAt ? fmtDT(j.finishedAt) : '<span class="tag yellow">実行中</span>') + '</td><td class="small">' + esc(j.result) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="muted">まだ走っていません</div>';
+      var runs = (r.jobRuns || []).length ? '<table class="tbl"><thead><tr><th>日付</th><th>開始</th><th>終了</th><th>結果</th></tr></thead><tbody>' + r.jobRuns.map(function (j) { return '<tr><td class="nowrap">' + fmtD(j.date) + '</td><td class="nowrap">' + fmtDT(j.startedAt) + '</td><td class="nowrap">' + (j.finishedAt ? fmtDT(j.finishedAt) : (/^止まりました/.test(j.result || '') ? '<span class="tag red">止まりました</span>' : '<span class="tag yellow">実行中</span>')) + '</td><td class="small">' + esc(j.result) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="muted">まだ走っていません</div>';
       var regf = (r.registrationsPending ? '<div class="msg warn">LINE の初回登録の確認待ちが <b>' + r.registrationsPending + ' 件</b> あります。<a href="#registrations">LINE連携の画面</a>で承認か却下をしてください。</div>' : '') +
         (r.registrationsUnchecked ? '<div class="msg info">未確認の新規登録が <b>' + r.registrationsUnchecked + ' 件</b> あります。<a href="#registrations">LINE連携の画面</a>で、LINE の表示名と生徒さんを見比べて「確認済み」にしてください。</div>' : '');
       var outside = r.outsideCount ? '<div class="msg warn">先生の出勤時間の外に出ている予約が <b>' + r.outsideCount + ' 件</b> あります。<a href="#bookings">予約の画面</a>で「枠外」の印を確認してください。</div>' : '';
@@ -347,12 +347,63 @@
         body: '<div style="margin-bottom:6px">' + esc(s.kana) + (s.kana2 ? '／' + esc(s.kana2) : '') + '　<span class="muted">' + esc(s.store) + '・' + esc(s.course || 'コース確認中') + '</span>' + (s.status !== '在籍' ? ' <span class="tag orange">' + esc(s.status) + '</span>' : '') + hideCountTag(s) + '</div>' +
           kv('残り回数／先使い', '<b style="font-size:18px">' + s.remaining + '</b>／' + s.advance) +
           kv('月の回数', esc(s.monthlyCount)) + kv('固定枠', esc(fixedText(s)) || '<span class="muted">なし</span>') + kv('LINE', lines) +
+          (sameLineHtml(r) ? kv('同じ LINE の生徒', sameLineHtml(r)) : '') +
           '<div style="padding:6px 0"><div class="muted small">これからの予約（' + (r.upcoming || []).length + ' 件）</div>' + (up || '<span class="muted">なし</span>') + '</div>' +
           '<div class="muted small" style="margin-top:6px">名簿の編集（コース・固定枠・LINE の解除など）はパソコンの画面で。ここでは回数の調整だけできます。</div>',
         left: '<button type="button" class="btn sub adjust">回数の調整</button><a class="btn ghost" href="#bookings?studentId=' + esc(s.id) + '">予約を見る</a>',
         footer: '<button type="button" class="btn sub close">閉じる</button>',
-        onOpen: function (bg, close) { $('.adjust', bg).onclick = function () { adjustDialog(s, function () { close(); if (onDone) onDone(); studentQuickView(id, onDone); }); }; } });
+        onOpen: function (bg, close) {
+          $('.adjust', bg).onclick = function () { adjustDialog(s, function () { close(); if (onDone) onDone(); studentQuickView(id, onDone); }); };
+          $$('.sameline', bg).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); close(); studentQuickView(a.dataset.id, onDone); }; });
+        } });
     });
+  }
+
+  /**
+   * 同じ LINE の生徒（2026-12-19 zan-1016 8章）：students.get の sameLine を1行に。押すとその生徒の窓へ（.sameline の data-id）。いなければ空
+   * この生徒に LINE が2つあるときだけ、どちらの LINE で同じかを添える
+   */
+  function sameLineHtml(r) {
+    var list = r.sameLine || [];
+    if (!list.length) return '';
+    var two = (r.lines || []).length > 1;
+    return list.map(function (x) {
+      return '<a href="#students?id=' + esc(x.studentId) + '" class="sameline" data-id="' + esc(x.studentId) + '">' + esc(x.studentId) + ' ' + esc(x.name) + ' さん</a>' +
+        (x.status !== '在籍' ? '<span class="muted small">（' + esc(x.status) + '）</span>' : '') + (two ? '<span class="muted small">（' + x.mySlot + 'つ目の LINE）</span>' : '');
+    }).join('、');
+  }
+
+  /**
+   * この LINE を、この生徒にもつなぐ（2026-12-19）。元の生徒IDを入れて確かめる（dryRun）→ 確認の窓 →「つなぐ」で実行。
+   * 元の生徒に LINE が2つ（ペアの行）なら、どちらかを選んでもらう
+   */
+  function linkSameLineDialog(s, onDone) {
+    openModal({ title: '同じ LINE をつなぐ　' + s.family + ' ' + s.given, size: 'narrow', sticky: true,
+      body: '<div class="muted small" style="margin-bottom:8px">ほかの生徒につながっている LINE を、' + esc(s.family + ' ' + s.given) + ' さんにもつなぎます。同じ方が名簿に2行あるとき、ご兄弟で片方だけ登録したときに使います。生徒さんは初回登録をやり直さなくて済みます。</div>' +
+        '<div class="field"><label>つなぐ元の生徒ID（LINE がつながっている生徒）</label><input type="text" id="lsFrom" placeholder="例 S0237" style="max-width:200px"></div><div id="lsSlot"></div>',
+      footer: '<button type="button" class="btn sub close">やめる</button><button type="button" class="btn ok">確かめる</button>',
+      onOpen: function (bg, close) {
+        $('#lsFrom', bg).oninput = function () { $('#lsSlot', bg).innerHTML = ''; };   // 元を変えたら、LINE の選択は選び直し
+        $('.ok', bg).onclick = function () {
+          var sel = $('input[name=lsSlot]:checked', bg);
+          var q = { studentId: s.id, fromStudentId: $('#lsFrom', bg).value.trim().toUpperCase(), slot: sel ? Number(sel.value) : 0 };
+          busy($('.ok', bg), true);
+          api('students.linkSameLine', Object.assign({ dryRun: true }, q)).then(function (r) {
+            busy($('.ok', bg), false);
+            if (!r.ok && r.code === 'choose') {
+              $('#lsSlot', bg).innerHTML = '<div class="field"><label>どちらの LINE をつなぎますか</label>' + (r.lines || []).map(function (l) {
+                return '<label style="display:block"><input type="radio" name="lsSlot" value="' + l.slot + '"> ' + l.slot + 'つ目' + (l.lineName ? '（' + esc(l.lineName) + '）' : '') + '</label>'; }).join('') + '</div>';
+              showMsg(bg, r.error, 'warn'); return;
+            }
+            if (!r.ok) { showMsg(bg, r.error, 'err'); return; }
+            showMsg(bg, '');
+            confirmBox('同じ LINE をつなぐ', r.message, 'つなぐ').then(function (yes) {
+              if (!yes) return;
+              api('students.linkSameLine', q).then(function (x) { if (!x.ok) { showMsg(bg, x.error, 'err'); return; } toast(x.message); close(); if (onDone) onDone(); });
+            });
+          });
+        };
+      } });
   }
 
   /** prefill：新規のときの初期値（初回登録の「名簿に追加して承認」から。2026-10-01）。onDone(保存の応答) */
@@ -381,11 +432,13 @@
         '<div class="hint">生徒さんの画面に「あと n 回」などが出なくなります。予約の手順はほかの方と同じで、月の回数まで取れます。上限に達すると「これ以上のご予約は、LINE のメッセージでご連絡ください」と出ます。ご請求は「実績」で数えてください</div></div>' +
         '<div class="field full"><label>備考</label><textarea name="note">' + esc(s.note) + '</textarea></div></form>' +
         (isNew ? '' : '<div class="readonly-box" style="margin-top:10px"><span>生徒ID <b>' + esc(s.id) + '</b></span><span>残り回数 <b>' + s.remaining + '</b>／先使い <b>' + s.advance + '</b></span><span>回数付与済み月 <b>' + esc(s.grantedMonth) + '</b></span>' +
-          '<span>LINE <b>' + (s.lineLinked ? (data.lines || []).map(function (l) { return (data.lines.length > 1 ? l.slot + 'つ目 ' : '連携済み ') + esc(l.linkedOn) + (l.lineName ? '（' + esc(l.lineName) + '）' : ''); }).join('／') || '連携済み ' + esc(s.lineLinkedOn) : '未連携') + '</b></span><span>在籍状況変更日 <b>' + esc(s.statusChangedOn || '—') + '</b></span><span>今日以降の予約 <b>' + data.upcoming.length + ' 件</b></span><span>登録 <b>' + fmtDT(s.createdAt) + '</b></span><span>更新 <b>' + fmtDT(s.updatedAt) + '</b></span></div>' +
+          '<span>LINE <b>' + (s.lineLinked ? (data.lines || []).map(function (l) { return (data.lines.length > 1 ? l.slot + 'つ目 ' : '連携済み ') + esc(l.linkedOn) + (l.lineName ? '（' + esc(l.lineName) + '）' : ''); }).join('／') || '連携済み ' + esc(s.lineLinkedOn) : '未連携') + '</b></span>' + (sameLineHtml(data) ? '<span>同じ LINE の生徒 <b>' + sameLineHtml(data) + '</b></span>' : '') + '<span>在籍状況変更日 <b>' + esc(s.statusChangedOn || '—') + '</b></span><span>今日以降の予約 <b>' + data.upcoming.length + ' 件</b></span><span>登録 <b>' + fmtDT(s.createdAt) + '</b></span><span>更新 <b>' + fmtDT(s.updatedAt) + '</b></span></div>' +
           '<details style="margin-top:10px"><summary class="muted small">回数の履歴（台帳。新しい順・50件まで）</summary><table class="tbl small"><thead><tr><th>日時</th><th>列</th><th>増減</th><th>理由</th><th>予約ID</th><th>備考</th><th>その後（残り／先使い）</th><th>操作者</th></tr></thead><tbody>' +
           data.ledger.map(function (l) { return '<tr><td class="nowrap">' + fmtDT(l.at) + '</td><td>' + esc(l.col) + '</td><td class="num">' + (l.delta > 0 ? '+' : '') + l.delta + '</td><td>' + esc(l.reason) + '</td><td>' + esc(l.bookingId) + '</td><td>' + esc(l.note) + '</td><td class="num">' + l.remainingAfter + '／' + l.advanceAfter + '</td><td class="small">' + esc(l.operator) + '</td></tr>'; }).join('') + '</tbody></table></details>');
       var m = openModal({ title: isNew ? '生徒の新規登録' : '生徒の編集　' + s.family + ' ' + s.given, body: body, sticky: true,
-        left: isNew ? '' : '<button type="button" class="btn sub adjust">回数の調整</button>' + (s.lineLinked2 ? (data.lines || []).map(function (l) { return '<button type="button" class="btn sub unlink" data-slot="' + l.slot + '">LINE連携を解除（' + l.slot + 'つ目' + (l.lineName ? '：' + esc(l.lineName) : '') + '）</button>'; }).join('') : s.lineLinked ? '<button type="button" class="btn sub unlink" data-slot="">LINE連携を解除</button>' : '') + '<a class="btn ghost" href="#bookings?studentId=' + esc(s.id) + '">予約を見る</a>',
+        left: isNew ? '' : '<button type="button" class="btn sub adjust">回数の調整</button>' + (s.lineLinked2 ? (data.lines || []).map(function (l) { return '<button type="button" class="btn sub unlink" data-slot="' + l.slot + '">LINE連携を解除（' + l.slot + 'つ目' + (l.lineName ? '：' + esc(l.lineName) : '') + '）</button>'; }).join('') : s.lineLinked ? '<button type="button" class="btn sub unlink" data-slot="">LINE連携を解除</button>' : '') +
+          // 同じ LINE をつなぐ（2026-12-19）：未連携か、ペアの行で2つ目が空いているときだけ出す（ほかは解除してから）
+          (s.status !== '退会' && (!s.lineLinked || (s.kana2 && !s.lineLinked2)) ? '<button type="button" class="btn sub linksame">同じ LINE をつなぐ</button>' : '') + '<a class="btn ghost" href="#bookings?studentId=' + esc(s.id) + '">予約を見る</a>',
         footer: '<button type="button" class="btn sub close">閉じる</button><button type="button" class="btn save">保存</button>',
         onOpen: function (bg, close) {
           var form = $('#sf', bg);
@@ -432,6 +485,8 @@
           };
           if (!isNew) {
             $('.adjust', bg).onclick = function () { adjustDialog(s, function () { close(); studentDialog(id, onDone); }); };
+            if ($('.linksame', bg)) $('.linksame', bg).onclick = function () { linkSameLineDialog(s, function () { close(); if (onDone) onDone(); studentDialog(id, onDone); }); };
+            $$('.sameline', bg).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); close(); studentDialog(a.dataset.id, onDone); }; });
             $$('.unlink', bg).forEach(function (ub) { ub.onclick = function () {
               var slot = Number(ub.dataset.slot) || 0;
               confirmBox('LINE連携を解除', s.family + ' ' + s.given + ' さんの LINE 連携' + (slot ? '（' + slot + 'つ目）' : '') + 'を解除します。\n生徒さんは次回 LINE を開いたときに初回登録をやり直します。\n兄弟で同じ LINE を使っている他の行には影響しません。' + (slot ? '\nもう1つの LINE はそのままです。' : ''), '解除する', true).then(function (yes) {
@@ -518,7 +573,7 @@
     var month = /^\d{4}-\d{2}$/.test(S.query.month || '') ? S.query.month : today().substring(0, 7);
     var v = shell('<h2>シフト <span class="sub">基本パターン（毎週）＋休み・臨時出勤（日付指定）。マスを押すと、その日の休み・臨時出勤を入れられます</span></h2>' +
       '<div class="toolbar"><button type="button" class="btn sub small" id="prev">‹ 前の月</button><b id="mlabel" style="font-size:16px"></b><button type="button" class="btn sub small" id="next">次の月 ›</button><span class="grow"></span>' +
-      '<button type="button" class="btn sub" id="xlsx">Excel に出す</button><button type="button" class="btn sub" id="regen">枠を作り直す（復旧用）</button><button type="button" class="btn" id="newbase">＋ 基本パターンを足す</button></div>' +
+      '<button type="button" class="btn sub" id="xlsx">Excel に出す</button><button type="button" class="btn sub" id="regen">枠を作り直す（復旧用）</button><button type="button" class="btn sub" id="closure">教室のお休みを入れる</button><button type="button" class="btn" id="newbase">＋ 基本パターンを足す</button></div>' +
       '<div class="legend"><span><i style="background:#fdecea"></i>休みが入っている日</span><span><i style="background:#e6f4ea"></i>臨時出勤の日</span><span><span class="bk">2</span> 予約中の件数</span></div><div id="grid" class="loading">読み込み中…</div><div id="below"></div>');
     var go = function (m) { location.hash = '#shifts?month=' + m; };
     $('#prev').onclick = function () { go(addMonths(month, -1)); }; $('#next').onclick = function () { go(addMonths(month, 1)); };
@@ -571,6 +626,7 @@
       });
     };
     $('#newbase').onclick = function () { shiftDialog({ kind: '基本', teacherId: '' }, load); };
+    $('#closure').onclick = function () { closureDialog(load); };
     $('#regen').onclick = function () {
       confirmBox('枠を作り直す', '全員の当月・翌月の枠を、シフトから作り直します（何かおかしいときの復旧用。ふだんはシフトを保存するたびに自動で作り直されます）。予約は消えません。', '作り直す').then(function (yes) {
         if (!yes) return; api('slots.regenerate', {}).then(function (r) { if (!r.ok) { toast(r.error, 'err'); return; } toast(r.message); load(); });
@@ -590,6 +646,46 @@
         $$('.edit', bg).forEach(function (b) { b.onclick = function () { close(); shiftDialog(ex.find(function (e) { return e.id === b.dataset.id; }), onDone); }; });
       } });
   }
+  // 教室のお休み（2027-01。在籍中の先生全員に「休み」（終日）の行をまとめて入れる・まとめて消す。screen-admin.md 4.6）
+  // どちらも、先に dryRun で件数を出して確認の窓 →「はい」で本番の呼び出し
+  function closureDialog(onDone) {
+    var t0 = today();
+    openModal({ title: '教室のお休み（先生全員）', size: 'narrow', sticky: true,
+      body: '<form class="form" id="cf"><div class="field"><label>始まりの日</label><input type="date" name="from" value="' + t0 + '" min="' + t0 + '"></div>' +
+        '<div class="field"><label>終わりの日</label><input type="date" name="to" value="' + t0 + '" min="' + t0 + '"></div>' +
+        '<div class="field full"><label>メモ（必須）</label><input type="text" name="note" placeholder="例：年末年始"><div class="hint">消すときは、このメモと同じ文字で探します</div></div></form>' +
+        '<div class="muted small">「入れる」：在籍中の先生全員に、期間の 1 日ごとに「休み（終日）」を入れます。すでに終日の休みが入っている日は飛ばします。期間は 31 日まで、今日より前の日は入れられません。<br>' +
+        '「消す」：期間の中の、終日の「休み」で、メモがまったく同じ行だけを全員ぶん消します（時間つきの休みや、メモの違う個人のお休みは消しません）。<br>どちらも、先に件数を出して確かめてから入れます。予約は消えません。</div>',
+      footer: '<button type="button" class="btn sub close">やめる</button><button type="button" class="btn danger rm">消す</button><button type="button" class="btn add">入れる</button>',
+      onOpen: function (bg, close) {
+        var run = function (btn, action) {
+          var d = formData($('#cf', bg)); if (!d.to) d.to = d.from;
+          busy(btn, true);
+          api(action, { from: d.from, to: d.to, note: d.note, dryRun: true }).then(function (r) {
+            busy(btn, false);
+            if (!r.ok) { showMsg(bg, r.error, 'err'); return; }
+            showMsg(bg, '');
+            var span = fmtD(r.from) + (r.to !== r.from ? '〜' + fmtD(r.to) : '') + '（' + r.days + ' 日）　メモ「' + r.note + '」';
+            var text = action === 'shifts.closureAdd'
+              ? span + '\n\n在籍中の先生 ' + r.teachers + ' 人に、休み（終日）を ' + r.add + ' 行入れます。' + (r.skip ? '\nすでに終日の休みが入っている ' + r.skip + ' 行は飛ばします。' : '') +
+                (r.bookings ? '\n\nこの期間に予約中の予約が ' + r.bookings + ' 件あります。予約は残りますが、出勤時間の外になります。振替の連絡をお願いします。' : '\n\nこの期間に予約中の予約はありません。')
+              : span + '\n\n先生 ' + r.teachers + ' 人の、休み（終日）を ' + r.remove + ' 行消します。';
+            var nothing = action === 'shifts.closureAdd' ? !r.add : !r.remove;
+            if (nothing) { showMsg(bg, action === 'shifts.closureAdd' ? '入れる行はありません（全員、もう終日の休みが入っています）' : '消す行はありません（同じメモの終日のお休みが、この期間にありません）', 'warn'); return; }
+            confirmBox(action === 'shifts.closureAdd' ? '教室のお休みを入れる' : '教室のお休みを消す', text, action === 'shifts.closureAdd' ? '入れる' : '消す', action !== 'shifts.closureAdd').then(function (yes) {
+              if (!yes) return; busy(btn, true);
+              api(action, { from: d.from, to: d.to, note: d.note }).then(function (x) {
+                busy(btn, false);
+                if (!x.ok) { showMsg(bg, x.error, 'err'); return; }
+                toast(x.message); close(); if (onDone) onDone();
+              });
+            });
+          });
+        };
+        $('.add', bg).onclick = function () { run($('.add', bg), 'shifts.closureAdd'); };
+        $('.rm', bg).onclick = function () { run($('.rm', bg), 'shifts.closureRemove'); };
+      } });
+  }
   function shiftDialog(s, onDone) {
     var me = S.me, isNew = !s.id, tAct = me.teachers.filter(function (t) { return t.active || t.id === s.teacherId; });
     var kind = s.kind || '基本';
@@ -597,7 +693,7 @@
       body: '<form class="form" id="wf"><input type="hidden" name="kind" value="' + esc(kind) + '">' +
         '<div class="field full"><label>先生</label><select name="teacherId"' + (isNew ? '' : ' disabled') + '>' + opts(tAct, s.teacherId, function (t) { return t.name; }, function (t) { return t.id; }, '選んでください') + '</select></div>' +
         (kind === '基本' ? '<div class="field"><label>曜日</label><select name="weekday">' + opts(me.lists.weekdays, s.weekday, null, null, '選んでください') + '</select></div>' : '<div class="field"><label>日付</label><input type="date" name="date" value="' + esc(s.date) + '"></div>') +
-        (kind === '休み' ? '<div class="field"><label>休みの範囲</label><select name="allDay" id="allDay"><option value="1"' + (s.allDay || (!isNew && !s.start) ? ' selected' : '') + '>終日</option><option value="0"' + (!(s.allDay || (!isNew && !s.start)) ? ' selected' : '') + '>時間を指定</option></select></div>' : '<div class="field"><label>店舗</label><select name="store">' + opts(me.stores.map(function (x) { return x.name; }), s.store, null, null, '選んでください') + '</select><div class="hint">必ず店舗を選びます（2026-10-16：校舎間の移動は扱わない。同じ日に校舎をまたぐ先生に当たる生徒さんは、運営が「予約」の「＋ 予約を追加」で入れます）</div></div>') +
+        (kind === '休み' ? '<div class="field"><label>休みの範囲</label><select name="allDay" id="allDay"><option value="1"' + (s.allDay || (!isNew && !s.start) ? ' selected' : '') + '>終日</option><option value="0"' + (!(s.allDay || (!isNew && !s.start)) ? ' selected' : '') + '>時間を指定</option></select></div>' : '<div class="field"><label>店舗</label><select name="store" id="wstore"></select><div class="hint" id="wstoreHint"></div></div>') +
         '<div class="field" id="timeRow"><label>開始〜終了</label><div class="row"><select name="start" style="width:110px">' + timeOptions(s.start, me.stepMinutes, 480, 1380) + '</select>〜<select name="end" style="width:110px">' + timeOptions(s.end, me.stepMinutes, 480, 1380) + '</select></div></div>' +
         (kind === '基本' ? '<div class="field"><label>適用開始日（任意）</label><input type="date" name="validFrom" value="' + esc(s.validFrom) + '"><div class="hint">「来月からシフトを変える」を前もって入れるとき</div></div><div class="field"><label>適用終了日（任意）</label><input type="date" name="validTo" value="' + esc(s.validTo) + '"></div>' : '') +
         '<div class="field full"><label>備考</label><input type="text" name="note" value="' + esc(s.note) + '"></div></form>' +
@@ -608,10 +704,25 @@
         var form = $('#wf', bg);
         var syncTime = function () { if ($('#allDay', bg)) $('#timeRow', bg).style.display = $('#allDay', bg).value === '1' ? 'none' : ''; };
         if ($('#allDay', bg)) $('#allDay', bg).onchange = syncTime; syncTime();
+        // 店舗：「指定なし（担当店舗のどこでも）」は、担当店舗が 2 つ以上の先生のときだけ出す（2027-01 に戻した。10/19 に外していた）。
+        // 店舗が空の行（一覧で「どこでも」）を開いたときは、勝手に 1 つ選ばれないよう「指定なし」のままにする。値 '*' は保存のときに空へ
+        var ANY = '*';
+        var syncStore = function () {
+          var sel = $('#wstore', bg); if (!sel) return;
+          var t = me.teachers.find(function (x) { return x.id === form.teacherId.value; });
+          var many = !!t && (t.stores || []).length >= 2, keepAny = !isNew && !s.store && kind !== '休み';
+          var cur = sel.options.length ? sel.value : (keepAny ? ANY : s.store);
+          var list = (many || keepAny ? [[ANY, '指定なし（担当店舗のどこでも）']] : []).concat(me.stores.map(function (x) { return [x.name, x.name]; }));
+          if (cur === ANY && !(many || keepAny)) cur = '';
+          sel.innerHTML = opts(list, cur, function (x) { return x[1]; }, function (x) { return x[0]; }, '選んでください');
+          $('#wstoreHint', bg).textContent = many || keepAny ? '「指定なし」にすると、担当店舗（' + (t ? t.stores.join('・') : '') + '）のどこの生徒さんの予約も入ります。同じ日に教室をまたぐときの移動の時間は、店舗の組ごとの設定で空きます（画面にない設定です。変えるときは蒲澤へ）' : '店舗を選びます';
+        };
+        if ($('#wstore', bg)) { syncStore(); if (isNew) form.teacherId.onchange = syncStore; }
         $('.save', bg).onclick = function () {
           var d = formData(form); d.teacherId = form.teacherId.value; if (!isNew) d.shiftId = s.id;
           if (d.allDay === '1') { d.start = ''; d.end = ''; } delete d.allDay;
-          if (kind !== '休み' && !d.store) { showMsg(bg, '店舗を選んでください', 'err'); return; }   // 「指定なし」は 2026-10-16 にやめた
+          if (kind !== '休み' && !d.store) { showMsg(bg, '店舗を選んでください', 'err'); return; }
+          if (d.store === ANY) d.store = '';   // 指定なし（担当店舗のどこでも）。API は店舗なしを受け付ける
           busy($('.save', bg), true);
           api('shifts.save', d).then(function (r) {
             busy($('.save', bg), false);
