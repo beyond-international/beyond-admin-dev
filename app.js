@@ -929,12 +929,15 @@
           box.className = '';
           if (!r.ok) { box.innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
           if (b.date < r.today) { box.innerHTML = '<div class="msg warn">過ぎた日の予約は、先生を替えられません。</div>'; return; }
-          var good = r.teachers.filter(function (t) { return t.status === 'ok' || t.status === 'outside'; }), ng = r.teachers.filter(function (t) { return t.status !== 'ok' && t.status !== 'outside'; });
+          // 上に並べるのは「その日に出勤している本物の先生」だけ。その日に出勤のない先生と、代講・未定の先生は、たたんだ中に（選べる）。本番は先生が 41 人いて、半分が代講・未定のため
+          var can = r.teachers.filter(function (t) { return t.status === 'ok' || t.status === 'outside'; }), ng = r.teachers.filter(function (t) { return t.status !== 'ok' && t.status !== 'outside'; });
+          var good = can.filter(function (t) { return !t.dummy && !(t.status === 'outside' && t.dayOff); }), rest = can.filter(function (t) { return t.dummy || (t.status === 'outside' && t.dayOff); });
           var row = function (t) {
             return '<button type="button" class="pick" data-t="' + esc(t.teacherId) + '"><span class="pick-top"><b>' + esc(t.name) + '</b>' + (t.dummy ? '<span class="tag orange">代講・未定</span>' : '') +
               (t.status === 'ok' ? '<span class="badge ok">入れられます</span>' : '<span class="badge out">出勤の外</span>') + '</span><span class="pick-note">' + esc(t.note) + (t.storeNote ? '・' + esc(t.storeNote) : '') + '</span></button>';
           };
           box.innerHTML = (good.length ? '<div class="pick-list">' + good.map(row).join('') + '</div>' : '<div class="msg warn">この時間に入れられる先生がいません。「時間を動かす」で別の時間を探してください。</div>') +
+            (rest.length ? '<details class="pick-ng"><summary>この日は出勤のない先生・代講・未定（' + rest.length + ' 人）</summary><div class="pick-list" style="margin-top:8px">' + rest.map(row).join('') + '</div></details>' : '') +
             (ng.length ? '<details class="pick-ng"><summary>入れられない先生（' + ng.length + ' 人）</summary><ul>' + ng.map(function (t) { return '<li><b>' + esc(t.name) + '</b>　<span class="muted">' + esc(t.note) + '</span></li>'; }).join('') + '</ul></details>' : '');
           $$('.pick', box).forEach(function (el) {
             el.onclick = function () {
