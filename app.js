@@ -49,7 +49,15 @@
   function checks(name, list, cur, labelOf, valueOf) {
     return '<div class="checks">' + list.map(function (x) { var v = valueOf ? valueOf(x) : x, l = labelOf ? labelOf(x) : x; return '<label><input type="checkbox" name="' + esc(name) + '" value="' + esc(v) + '"' + ((cur || []).indexOf(v) >= 0 ? ' checked' : '') + '>' + esc(l) + '</label>'; }).join('') + '</div>';
   }
-  function fixedText(s) { return (s.fixedSlots || []).map(function (f) { return f.weekday + ' ' + f.start + ' ' + teacherName(f.teacherId) + (f.weeks && f.weeks.length ? '（第' + f.weeks.join('・') + '）' : ''); }).join('／'); }
+  /** 固定枠の期間（2026-12-22）：「（3/1 から）」「（2/28 まで）」「（1/18 から 2/28 まで）」。空＝ずっと（何も添えない） */
+  function fixedPeriodText(f) {
+    var md = function (ymd) { var p = String(ymd).split('-'); return (+p[1]) + '/' + (+p[2]); };
+    var a = [];
+    if (f.from) a.push(md(f.from) + ' から');
+    if (f.until) a.push(md(f.until) + ' まで');
+    return a.length ? '（' + a.join(' ') + '）' : '';
+  }
+  function fixedText(s) { return (s.fixedSlots || []).map(function (f) { return f.weekday + ' ' + f.start + ' ' + teacherName(f.teacherId) + (f.weeks && f.weeks.length ? '（第' + f.weeks.join('・') + '）' : '') + fixedPeriodText(f); }).join('／'); }
   /** 「回数を出さない」の札（名簿の hide_count。そのつどお支払いの方。2026-12-15） */
   var HIDE_COUNT_TIP = '残り回数を生徒さんの画面に出さない（そのつどお支払いの方。月の回数は 1 か月に取れる上限・翌月に持ち越さない）';
   function hideCountTag(s) { return s && s.hideCount ? ' <span class="tag blue" title="' + esc(HIDE_COUNT_TIP) + '">回数を出さない</span>' : ''; }
@@ -449,7 +457,8 @@
           var fixedRows = (s.fixedSlots || []).slice();
           var readFixed = function () {
             fixedRows = $$('.fx', bg).map(function (row) { return { weekday: $('.fx-wd', row).value, start: $('.fx-st', row).value, teacherId: $('.fx-t', row).value,
-              weeks: $$('.fx-w', row).filter(function (c) { return c.checked; }).map(function (c) { return Number(c.value); }), online: $('.fx-on', row).checked }; });
+              weeks: $$('.fx-w', row).filter(function (c) { return c.checked; }).map(function (c) { return Number(c.value); }), online: $('.fx-on', row).checked,
+              from: $('.fx-from', row).value, until: $('.fx-until', row).value }; });
             return fixedRows;
           };
           var drawFixed = function () {
@@ -458,7 +467,11 @@
                 '<select class="fx-st" style="width:100px">' + timeOptions(f.start, me.stepMinutes) + '</select><select class="fx-t" style="width:150px">' + opts(tAct, f.teacherId, function (t) { return t.name; }, function (t) { return t.id; }, '先生') + '</select>' +
                 '<span class="small muted">第</span>' + [1, 2, 3, 4, 5].map(function (w) { return '<label class="small"><input type="checkbox" class="fx-w" value="' + w + '"' + ((f.weeks || []).map(Number).indexOf(w) >= 0 ? ' checked' : '') + '>' + w + '</label>'; }).join('') +
                 '<label class="small" style="margin-left:6px"><input type="checkbox" class="fx-on"' + (f.online ? ' checked' : '') + '>オンライン</label>' +
-                '<button type="button" class="btn ghost fx-del">削除</button></div>';
+                '<button type="button" class="btn ghost fx-del">削除</button>' +
+                // 期間（2026-12-22）：空＝ずっと。折り返して2段目に出す
+                '<div class="small" style="flex-basis:100%;margin-top:2px"><span class="muted">期間（空＝ずっと）</span> ' +
+                '<label class="small">いつから <input type="date" class="fx-from" style="width:140px" value="' + esc(f.from || '') + '"></label> ' +
+                '<label class="small">いつまで <input type="date" class="fx-until" style="width:140px" value="' + esc(f.until || '') + '"></label></div></div>';
             }).join('') || '<div class="muted small" style="margin-bottom:6px">なし</div>';
             $$('.fx-del', bg).forEach(function (b) { b.onclick = function () { readFixed(); fixedRows.splice(Number(b.closest('.fx').dataset.i), 1); drawFixed(); }; });
           };
@@ -473,6 +486,7 @@
           $('#requestDate', bg).onchange = autoApply; $('#requestKind', bg).onchange = autoApply;
           $('.save', bg).onclick = function () {
             var d = formData(form); if (!isNew) d.studentId = id; d.fixedSlots = readFixed(); d.hideCount = $('#hideCount', bg).checked;
+            if (d.fixedSlots.some(function (f) { return f.from && f.until && f.from > f.until; })) { showMsg(bg, '固定枠の期間は、「いつから」が「いつまで」より前になるように入れてください', 'err'); return; }
             var go = function () {
               busy($('.save', bg), true);
               api('students.save', d).then(function (r) {
