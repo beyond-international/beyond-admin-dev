@@ -173,12 +173,14 @@
   }
 
   // ---------- ホーム ----------
+  /** 長さを変えた予約（lengthChanged。2026-12-22）の小さい札「90分」。コースの長さのままの予約には何も出さない */
+  function lenTag(b) { return b && b.lengthChanged ? ' <span class="tag orange" title="長さを変えた予約（コースの長さと違います）">' + (b.minutes || (b.end - b.start)) + '分</span>' : ''; }
   function bookingTable(rows, o) {
     o = o || {};
     if (!rows.length) return '<div class="muted" style="padding:8px">' + esc(o.empty || '予約はありません') + '</div>';
     return '<table class="tbl"><thead><tr>' + (o.select ? '<th><input type="checkbox" id="selall" title="すべて選ぶ"></th>' : '') + '<th>予約ID</th><th>日付</th><th>時間</th><th>生徒</th><th>先生</th><th>店舗</th><th>コース</th><th>状態</th><th>経路</th><th>注意</th><th>要望メモ</th>' + (o.actions ? '<th></th>' : '') + '</tr></thead><tbody>' +
       rows.map(function (b) {
-        return '<tr data-id="' + esc(b.id) + '" class="' + (b.state === '予約中' ? '' : 'dim') + '">' + (o.select ? '<td>' + (b.state === '予約中' || b.state === '期限後欠席' ? '<input type="checkbox" class="sel" value="' + esc(b.id) + '">' : '') + '</td>' : '') + '<td class="nowrap">' + esc(b.id) + '</td><td class="nowrap">' + fmtD(b.date) + '</td><td class="nowrap">' + hm(b.start) + '〜' + hm(b.end) + '</td>' +
+        return '<tr data-id="' + esc(b.id) + '" class="' + (b.state === '予約中' ? '' : 'dim') + '">' + (o.select ? '<td>' + (b.state === '予約中' || b.state === '期限後欠席' ? '<input type="checkbox" class="sel" value="' + esc(b.id) + '">' : '') + '</td>' : '') + '<td class="nowrap">' + esc(b.id) + '</td><td class="nowrap">' + fmtD(b.date) + '</td><td class="nowrap">' + hm(b.start) + '〜' + hm(b.end) + lenTag(b) + '</td>' +
           '<td class="nowrap"><a href="#students?id=' + esc(b.studentId) + '">' + esc(b.studentName) + '</a></td><td class="nowrap">' + esc(b.teacherName) + '</td><td>' + esc(b.store) + (b.online ? ' <span class="tag blue">オンライン</span>' : '') + '</td><td class="nowrap">' + esc(b.course) + '</td>' +
           '<td class="nowrap state-' + esc(b.state) + '">' + esc(b.state) + (b.toId ? '<span class="muted small">→' + esc(b.toId) + '</span>' : '') + '</td><td class="nowrap">' + esc(b.route) + '</td><td>' + tags(b.attention) + '</td><td class="small">' + esc(b.memo) + '</td>' +
           (o.actions ? '<td class="actions">' + o.actions(b) + '</td>' : '') + '</tr>';
@@ -803,10 +805,10 @@
     load();
   }
   /** 予約 1 件にできる操作（予約の一覧の行のボタンと、時間割の札の窓で同じもの）。先頭の 2 つ（先生を替える・時間を動かす。2026-12-20）は、窓では上の大きいボタンにする */
-  var BIG_ACTS = ['swapTeacher', 'shiftTime'];
+  var BIG_ACTS = ['swapTeacher', 'shiftTime', 'setLength'];   // 2026-12-22：長さを変える を足した
   function bookingActs(b) {
     var a = [];
-    if (b.state === '予約中') a.push(['swapTeacher', '先生を替える'], ['shiftTime', '時間を動かす'], ['move', '日時変更'], ['cancel', 'キャンセル'], ['absent', '期限後欠席'], ['close', '休講'], ['online', b.online ? 'オンラインを外す' : 'オンラインにする']);
+    if (b.state === '予約中') a.push(['swapTeacher', '先生を替える'], ['shiftTime', '時間を動かす'], ['setLength', '長さを変える'], ['move', '日時変更'], ['cancel', 'キャンセル'], ['absent', '期限後欠席'], ['close', '休講'], ['online', b.online ? 'オンラインを外す' : 'オンラインにする']);
     if (b.state === '期限後欠席') { if (!b.refundedAt) a.push(['refund', '回数を戻す']); a.push(['close', '休講']); }
     if ((b.attention || []).indexOf('同期待ち') >= 0) a.push(['requeue', '書き出し直す']);
     return a;
@@ -816,7 +818,7 @@
     var acts = bookingActs(b), big = acts.filter(function (x) { return BIG_ACTS.indexOf(x[0]) >= 0; });
     openModal({ title: '予約　' + b.id, size: 'narrow',
       body: (big.length ? '<div class="bigacts">' + big.map(function (x) { return '<button type="button" class="btn act" data-act="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : '') +
-        '<div class="msg info">' + esc(describe(b)) + '</div><div>' + (b.kind ? '<span class="tag">' + esc(b.kind === 'そのつど' ? 'そのつどの予約' : b.kind) + '</span>' : '') + (b.online ? '<span class="tag blue">オンライン</span>' : '') + (isDummy(b.teacherName) ? '<span class="tag orange">先生が決まっていない</span>' : '') + tags(b.attention) + '</div>',
+        '<div class="msg info">' + esc(describe(b)) + '</div><div>' + (b.kind ? '<span class="tag">' + esc(b.kind === 'そのつど' ? 'そのつどの予約' : b.kind) + '</span>' : '') + (b.online ? '<span class="tag blue">オンライン</span>' : '') + (isDummy(b.teacherName) ? '<span class="tag orange">先生が決まっていない</span>' : '') + lenTag(b) + tags(b.attention) + '</div>',
       left: acts.filter(function (x) { return BIG_ACTS.indexOf(x[0]) < 0; }).map(function (x) { return '<button type="button" class="btn sub act" data-act="' + x[0] + '">' + x[1] + '</button>'; }).join(''),
       footer: '<a class="btn ghost close" href="#students?id=' + esc(b.studentId) + '">生徒を見る</a><button type="button" class="btn sub close">閉じる</button>',
       onOpen: function (bg, close) { $$('.act', bg).forEach(function (btn) { btn.onclick = function () { close(); bookingAction(btn.dataset.act, b, onDone); }; }); } });
@@ -828,13 +830,15 @@
     if (act === 'move') { bookingForm(b, onDone); return; }
     if (act === 'swapTeacher') { swapTeacherDialog(b, onDone); return; }
     if (act === 'shiftTime') { shiftTimeDialog(b, onDone); return; }
+    if (act === 'setLength') { setLengthDialog(b, onDone); return; }
     if (act === 'requeue') { api('sync.requeue', { bookingId: b.id }).then(done); return; }
     // オンライン（2026-10-01）：生徒が LINE で入れた予約は印なしで入るので、ここで付ける。カレンダーの予定とリマインドに「オンライン」と出る
     if (act === 'online') { api('bookings.setOnline', { bookingId: b.id, online: !b.online }).then(done); return; }
     if (act === 'cancel') {
-      confirmBox('予約をキャンセル', describe(b) + '\n\nキャンセルします。回数は1回戻ります。よろしいですか？\n（変更期限を過ぎているときはキャンセルできず、「期限後欠席」を案内します）', 'キャンセルする', true).then(function (yes) {
-        if (!yes) return;
-        api('bookings.cancel', { bookingId: b.id }).then(function (r) {
+      cancelBox(b).then(function (opt) {
+        if (!opt) return;
+        // 回数を戻さない（2026-12-22）：チェックしたときだけ noRefund と理由を送る。チェックしなければ前と同じ（bookingId だけ）
+        api('bookings.cancel', opt.noRefund ? { bookingId: b.id, noRefund: true, note: opt.note } : { bookingId: b.id }).then(function (r) {
           if (r.code === 'late') {
             confirmBox('変更期限を過ぎています', r.error + '\n\n「期限後欠席」にしますか？（回数は消化のままです）', '期限後欠席にする', true).then(function (y2) { if (y2) api('bookings.absent', { bookingId: b.id }).then(done); });
             return;
@@ -849,6 +853,31 @@
     } else if (act === 'close') {
       confirmBox('休講にする（学校都合）', describe(b) + '\n\n休講にします。回数は戻ります（すでに戻してある場合は動かしません）。カレンダーの予定は消えます。\n生徒さんへの連絡は LINE でお願いします。', '休講にする', true).then(function (yes) { if (yes) api('bookings.closeSchool', { bookingId: b.id }).then(done); });
     }
+  }
+  /**
+   * キャンセルの確かめ（2026-12-22）。チェック「回数を戻さない」と、チェックしたときだけ出る理由の欄（必須）。
+   * やめたら null、進めたら { noRefund, note }
+   */
+  function cancelBox(b) {
+    return new Promise(function (resolve) {
+      var answered = false, answer = function (v) { if (answered) return; answered = true; resolve(v); };
+      openModal({ title: '予約をキャンセル', size: 'narrow', sticky: true,
+        body: '<div style="white-space:pre-wrap">' + esc(describe(b) + '\n\nキャンセルします。よろしいですか？\n（変更期限を過ぎているときはキャンセルできず、「期限後欠席」を案内します）') + '</div>' +
+          '<div id="cxcount" class="msg info" style="margin-top:8px">回数は1回戻ります。</div>' +
+          '<div class="field" style="margin-top:8px"><label><input type="checkbox" id="norefund"> 回数を戻さない（ほかの予約に時間を足したとき など）</label></div>' +
+          '<div class="field" id="nrbox" style="display:none"><label>理由（必須。例：1/9 と 1/16 に 30 分ずつ足したため）</label><input type="text" id="nrnote" maxlength="200"></div>',
+        footer: '<button type="button" class="btn sub close">やめる</button><button type="button" class="btn danger ok">キャンセルする</button>',
+        onOpen: function (bg, close) {
+          var sync = function () { var on = $('#norefund', bg).checked; $('#nrbox', bg).style.display = on ? '' : 'none'; $('#cxcount', bg).textContent = on ? '回数は戻しません（使ったままです）。' : '回数は1回戻ります。'; if (on) $('#nrnote', bg).focus(); };
+          $('#norefund', bg).onchange = sync;
+          $('.ok', bg).onclick = function () {
+            var on = $('#norefund', bg).checked, note = $('#nrnote', bg).value.trim();
+            if (on && !note) { showMsg(bg, '「回数を戻さない」ときは、理由を入力してください', 'err'); return; }
+            close(); answer({ noRefund: on, note: on ? note : '' });
+          };
+          $$('.close, .x', bg).forEach(function (x) { x.addEventListener('click', function () { answer(null); }); });
+        } });
+    });
   }
   /** 追加（b＝null）と日時変更（b＝元の予約） */
   function bookingForm(b, onDone) {
@@ -996,6 +1025,36 @@
       } });
   }
 
+  /**
+   * 長さを変える（2026-12-22。screen-admin.md 14章）。30〜120 分・15 分きざみから選ぶ → 確かめ 1 回 → 保存。開始・先生・日は変えない。回数は動かない。
+   * 断られたら理由を窓に出す。出勤の外は「先生を替える・時間を動かす」と同じく、足す時間を見せて確かめ 1 回（withExtend）
+   */
+  var LENGTHS = [30, 45, 60, 75, 90, 105, 120];
+  function setLengthDialog(b, onDone) {
+    var cur = b.minutes || (b.end - b.start);
+    openModal({ title: '長さを変える', size: 'narrow', sticky: true,
+      body: bookingLine(b) + '<div class="muted small" style="margin-bottom:8px">今の長さ：<b>' + cur + '分</b>（コース：' + esc(b.course) + '）。始まりの時刻・先生・日はそのままで、終わりの時刻だけ変わります。回数は変わりません。</div>' +
+        '<div class="times">' + LENGTHS.map(function (m) { return '<button type="button" class="tbtn' + (m === cur ? ' cur' : '') + '" data-m="' + m + '"' + (m === cur ? ' disabled' : '') + '>' + m + '分' + (m === cur ? '<br><span class="small">今</span>' : '') + '</button>'; }).join('') + '</div>' +
+        '<div class="muted small" style="margin-top:10px">ほかの予約の時間を足した分（例：1/23 の 60 分を、1/9 と 1/16 に 30 分ずつ）は、元の予約を「キャンセル」の「回数を戻さない」で取り消してください。</div>',
+      footer: '<button type="button" class="btn sub close">閉じる</button>',
+      onOpen: function (bg, close) {
+        $$('.tbtn', bg).forEach(function (el) {
+          el.onclick = function () {
+            var m = Number(el.dataset.m);
+            var text = fmtD(b.date) + ' ' + b.studentName + ' さん／' + b.teacherName + ' 先生\n' + hm(b.start) + '〜' + hm(b.end) + '（' + cur + '分） → ' + hm(b.start) + '〜' + hm(b.start + m) + '（' + m + '分）\n\n回数は変わりません。';
+            confirmBox('長さを変える', text, '変える').then(function (yes) {
+              if (!yes) return;
+              withExtend('bookings.setLength', { bookingId: b.id, minutes: m }, function (r) {
+                if (r.cancelled) return;
+                if (!r.ok) { showMsg(bg, r.error, 'err'); return; }
+                toast(r.message); close(); if (onDone) { onDone(); setTimeout(onDone, 4000); }
+              });
+            });
+          };
+        });
+      } });
+  }
+
   // ---------- 時間割（2026-12-14 にん。段階 1：日の表示、段階 2：週・月の表示。見るだけ。docs/screen-admin.md 11章） ----------
   // 日の表示：下の ttCalc〜ttDay。週・月の表示：そのあとの ttRange〜ttMonth（API は timetable.range を 1 回だけ呼ぶ）
   // パソコン幅＝時間を縦・先生を横に並べた表（ttGrid）、スマホ幅＝先生 1 人を横 1 本の帯（ttBars）→ 押すとその先生の 1 日（ttDay）。両方を描いて CSS が幅で出し分ける
@@ -1059,7 +1118,7 @@
       (c.line.length ? '<div>この日、画面から予約できない時間帯：<b>' + esc(c.line.join('・')) + '</b>（LINE のメッセージで受付）</div>' : '') + '</div>';
   }
   function ttSum(t) { return t.off ? 'お休み' + (t.bookings.length ? '・予約 ' + t.bookings.length + ' 本' : '') : t.count + ' 本・空き ' + t.free.length + (t.absent ? '・欠席 ' + t.absent : ''); }
-  function ttMarks(b) { return (b.online ? '<span class="tt-mk on">オンライン</span>' : '') + (b.state === '期限後欠席' ? '<span class="tt-mk ab">欠席</span>' : ''); }
+  function ttMarks(b) { return (b.online ? '<span class="tt-mk on">オンライン</span>' : '') + (b.state === '期限後欠席' ? '<span class="tt-mk ab">欠席</span>' : '') + (b.lengthChanged ? '<span class="tt-mk len">' + (b.end - b.start) + '分</span>' : ''); }   // len：長さを変えた予約（2026-12-22）
   function ttCls(b) { return (TT_KIND[b.kind] || 'k-once') + (b.state === '期限後欠席' ? ' absent' : '') + (isDummy(b.teacherName) ? ' dummy' : ''); }   // dummy：代講・未定の先生の予約（日の表示だけ。週・月の応答には先生の名前が札にない）
   function ttTip(b) { return hm(b.start) + '〜' + hm(b.end) + '　' + b.label + '（' + b.course + '）／' + b.store + '　' + (b.kind === 'そのつど' ? 'そのつどの予約' : b.kind) + (b.online ? '・オンライン' : '') + (b.state === '期限後欠席' ? '・期限後欠席' : ''); }
   /** パソコン幅：列＝先生、行＝時間。出勤の外は灰色、出勤の中の空きは点線の枠、予約は開始と長さに応じた位置・高さの札 */
@@ -1359,8 +1418,8 @@
       $('#body').innerHTML = '<div class="card"><h3 style="margin-top:0">先生別の件数</h3><table class="tbl"><thead><tr><th>先生</th><th>実施</th><th>期限後欠席（当日欠席）</th><th>うち回数戻し</th><th>期限内キャンセル</th><th>休講</th><th>予定（今日以降）</th></tr></thead><tbody>' +
         r.summary.map(function (x) { return '<tr' + (x.active ? '' : ' class="dim"') + '><td class="nowrap">' + esc(x.teacherName) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.absent + '</td><td class="num">' + x.refunded + '</td><td class="num">' + x.cancelled + '</td><td class="num">' + x.closed + '</td><td class="num muted">' + x.planned + '</td></tr>'; }).join('') + '</tbody></table>' +
         '<div class="muted small" style="margin-top:6px">先生には、この画面を直接見せません（ほかの先生の生徒名が載るため）。Excel の先生ごとのシートは、その1枚だけを切り出して渡せます。金額は出しません。</div></div>' +
-        '<div class="card"><h3 style="margin-top:0">明細（日付順）</h3>' + (r.detail.length ? '<table class="tbl"><thead><tr><th>日付</th><th>時間</th><th>先生</th><th>生徒</th><th>コース</th><th>オンライン</th><th>区分</th><th>回数戻し</th><th>予約ID</th></tr></thead><tbody>' +
-        r.detail.map(function (b) { return '<tr class="' + (b.kind === '予定' ? 'dim' : '') + '"><td class="nowrap">' + fmtD(b.date) + '</td><td class="nowrap">' + hm(b.start) + '〜' + hm(b.end) + '</td><td class="nowrap">' + esc(b.teacherName) + '</td><td class="nowrap">' + esc(b.studentName) + '</td><td class="nowrap">' + esc(b.course) + '</td><td>' + (b.online ? '<span class="tag blue">オンライン</span>' : '') + '</td><td><span class="tag ' + (kc[b.kind] || '') + '">' + esc(b.kind) + '</span></td><td class="small">' + (b.refundedAt ? '戻した：' + esc(b.refundReason) : '') + '</td><td class="small">' + esc(b.id) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="muted">この月の予約はありません</div>') + '</div>';
+        '<div class="card"><h3 style="margin-top:0">明細（日付順）</h3>' + (r.detail.length ? '<table class="tbl"><thead><tr><th>日付</th><th>時間</th><th>分</th><th>先生</th><th>生徒</th><th>コース</th><th>オンライン</th><th>区分</th><th>回数戻し</th><th>予約ID</th></tr></thead><tbody>' +
+        r.detail.map(function (b) { return '<tr class="' + (b.kind === '予定' ? 'dim' : '') + '"><td class="nowrap">' + fmtD(b.date) + '</td><td class="nowrap">' + hm(b.start) + '〜' + hm(b.end) + '</td><td class="nowrap">' + b.minutes + (b.lengthChanged ? ' <span class="tag orange">変更</span>' : '') + '</td><td class="nowrap">' + esc(b.teacherName) + '</td><td class="nowrap">' + esc(b.studentName) + '</td><td class="nowrap">' + esc(b.course) + '</td><td>' + (b.online ? '<span class="tag blue">オンライン</span>' : '') + '</td><td><span class="tag ' + (kc[b.kind] || '') + '">' + esc(b.kind) + '</span></td><td class="small">' + (b.refundedAt ? '戻した：' + esc(b.refundReason) : '') + '</td><td class="small">' + esc(b.id) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="muted">この月の予約はありません</div>') + '</div>';
       $('#xlsx').onclick = function () {
         var at = fmtNow();
         var summary = [['対象月', month], ['出力日時', at], ['実施＝予約中で今日より前。期限後欠席＝当日欠席（50%）。休講＝学校都合（数えない）。金額は出しません'], [], ['先生', '実施', '期限後欠席（当日欠席）', 'うち回数戻し', '期限内キャンセル', '休講', '予定（今日以降）']]
@@ -1368,8 +1427,8 @@
         var sheets = [{ name: 'まとめ', rows: summary }];
         r.summary.forEach(function (x) {
           var mine = r.detail.filter(function (b) { return b.teacherId === x.teacherId; });
-          sheets.push({ name: x.teacherName, rows: [['先生', x.teacherName, '対象月', month, '出力日時', at], ['実施', x.done, '期限後欠席', x.absent, 'うち回数戻し', x.refunded, '期限内キャンセル', x.cancelled, '休講', x.closed], [], ['日付', '曜日', '開始', '終了', '生徒', 'コース', 'オンライン', '区分', '回数戻し理由', '予約ID']]
-            .concat(mine.map(function (b) { return [b.date, b.weekday, hm(b.start), hm(b.end), b.studentName, b.course, b.online ? 'オンライン' : '', b.kind, b.refundedAt ? b.refundReason : '', b.id]; })) });
+          sheets.push({ name: x.teacherName, rows: [['先生', x.teacherName, '対象月', month, '出力日時', at], ['実施', x.done, '期限後欠席', x.absent, 'うち回数戻し', x.refunded, '期限内キャンセル', x.cancelled, '休講', x.closed], [], ['日付', '曜日', '開始', '終了', '分', '生徒', 'コース', 'オンライン', '区分', '回数戻し理由', '予約ID']]
+            .concat(mine.map(function (b) { return [b.date, b.weekday, hm(b.start), hm(b.end), b.minutes, b.studentName, b.course, b.online ? 'オンライン' : '', b.kind, b.refundedAt ? b.refundReason : '', b.id]; })) });
         });
         xlsx('ビヨンド_実績_' + month + '.xlsx', sheets, '実績一覧', r.detail.length, month);
       };

@@ -195,6 +195,7 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
 .tt-bk.absent b, .ttd-it.absent b { text-decoration: line-through; color: var(--muted); }
 .tt-mk { display: inline-block; font-size: 10px; line-height: 1.4; border: 1px solid currentColor; border-radius: 8px; padding: 0 5px; margin-left: 4px; background: #fff; white-space: nowrap; }
 .tt-mk.on { color: var(--blue); } .tt-mk.ab { color: var(--err); }
+.tt-mk.len { color: #b45309; }   /* 長さを変えた予約（2026-12-22） */
 .tt-legend { flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
 .legend i.k-fixed, .legend i.k-once, .legend i.k-class { background: var(--kbg); border-color: var(--k); }
 .legend i.lg-free { background: #fff; border: 1px dashed #9aa3ad; } .legend i.lg-off { background: #eceff3; }
@@ -358,6 +359,7 @@ table.tbl.shiftlist tbody tr:hover td.tn.cont { color: var(--muted); }
 /* 先生を替える・時間を動かす（2026-12-20。スマホで押しやすい大きさ。screen-admin.md 13章） */
 .bigacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 .bigacts .btn { min-height: 52px; font-size: 16px; white-space: normal; }
+.bigacts .btn:nth-child(3):last-child { grid-column: 1 / -1; }   /* 3 つ目（長さを変える。2026-12-22）は横いっぱい */
 .mvhead { font-size: 15px; line-height: 1.6; margin-bottom: 10px; padding: 8px 10px; background: var(--blue-light); border-radius: 8px; }
 .pick-list { display: flex; flex-direction: column; gap: 8px; }
 .pick { display: block; width: 100%; min-height: 52px; text-align: left; background: #fff; border: 1px solid #c9d1d9; border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; color: var(--ink); }
@@ -379,6 +381,7 @@ table.tbl.shiftlist tbody tr:hover td.tn.cont { color: var(--muted); }
 .times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .tbtn { min-height: 48px; font-size: 17px; font-weight: 700; background: #fff; border: 1px solid var(--blue); color: var(--blue); border-radius: 8px; cursor: pointer; }
 .tbtn:hover, .tbtn:active { background: var(--blue-light); }
+.tbtn.cur, .tbtn:disabled { background: var(--blue-light); color: #555; cursor: default; }   /* 長さを変える：今の長さ（2026-12-22） */
 #dother { min-height: 44px; font-size: 16px; }
 a.homelink { display: block; text-decoration: none; font-size: 15px; }
 /* 時間割：代講・未定の先生の予約（日の表示）。目立ちすぎないオレンジの点線の枠 */
