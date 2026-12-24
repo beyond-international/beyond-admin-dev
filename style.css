@@ -195,6 +195,12 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
 .tt-bk.absent b, .ttd-it.absent b { text-decoration: line-through; color: var(--muted); }
 .tt-mk { display: inline-block; font-size: 10px; line-height: 1.4; border: 1px solid currentColor; border-radius: 8px; padding: 0 5px; margin-left: 4px; background: #fff; white-space: nowrap; }
 .tt-mk.on { color: var(--blue); } .tt-mk.ab { color: var(--err); }
+/* 予約のメモ（2026-12-24）：時間割の札のお名前のうしろに小さく／予約の窓の欄 */
+.tt-memo { font-size: 11px; font-weight: 400; color: var(--blue); }
+.memofield { margin-top: 12px; }
+.memofield .row { flex-wrap: nowrap; }
+.memofield .row input { flex: 1; min-width: 0; }
+.memofield .row .btn { flex: 0 0 auto; }
 .tt-mk.len { color: #b45309; }   /* 長さを変えた予約（2026-12-22） */
 .tt-legend { flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
 .legend i.k-fixed, .legend i.k-once, .legend i.k-class { background: var(--kbg); border-color: var(--k); }
