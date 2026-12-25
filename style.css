@@ -376,6 +376,7 @@ table.tbl.shiftlist tbody tr:hover td.tn.cont { color: var(--muted); }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .badge.ok { background: var(--tag-green); color: var(--ok); }
 .badge.out { background: var(--tag-orange); color: #8a4b00; }
+.roomfull { color: #8a4b00; font-weight: 700; }   /* 教室いっぱい（入れると教室の数を超える。2026-12-25） */
 .pick-ng { margin-top: 12px; font-size: 14px; }
 .pick-ng summary { cursor: pointer; color: var(--blue); padding: 8px 0; font-size: 15px; }
 .pick-ng ul { margin: 4px 0 0; padding-left: 18px; }
