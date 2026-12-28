@@ -323,11 +323,11 @@
         $('#booked').options[1].textContent = ml + 'の予約がまだ（0 本）'; $('#booked').options[2].textContent = ml + 'の予約が月の回数より少ない';
         $('#month').options[0].textContent = '（受付中の月：' + ml + '）';
         var note = p.fixed || p.booked ? '<div class="muted small" style="padding:4px 0">固定・予約で絞り込むときは、クラスの行（グループ・バレエなど）は出しません。' + (p.booked && !p.status ? '休会・退会の方も出しません。' : '') + '</div>' : '';
-        $('#list').innerHTML = note + (r.students.length ? '<table class="tbl"><thead><tr><th>生徒ID</th><th>氏名</th><th>フリガナ</th><th>店舗</th><th>コース</th><th>在籍</th><th>残り／先使い</th><th>固定枠</th><th>' + esc(ml) + 'の予約</th><th>LINE</th><th>印</th></tr></thead><tbody>' +
+        $('#list').innerHTML = note + (r.students.length ? '<table class="tbl"><thead><tr><th>生徒ID</th><th>氏名</th><th>フリガナ</th><th>店舗</th><th>コース</th><th>在籍</th><th>あと入れられる回数</th><th>固定枠</th><th>' + esc(ml) + 'の予約</th><th>LINE</th><th>印</th></tr></thead><tbody>' +
           r.students.map(function (s) {
             var mb = s.monthBooked + '／' + (s.monthlyCount || 0);
             return '<tr class="click ' + (s.status === '在籍' ? '' : 'dim') + '" data-id="' + esc(s.id) + '"><td>' + esc(s.id) + '</td><td class="nowrap">' + esc(s.family + ' ' + s.given) + '</td><td class="nowrap">' + esc(s.kana) + (s.kana2 ? '<br>' + esc(s.kana2) : '') + '</td><td>' + esc(s.store) + '</td><td class="nowrap">' + esc(s.course) + '</td><td>' + esc(s.status) + '</td>' +
-              '<td class="num">' + s.remaining + '／' + s.advance + '</td><td class="small">' + esc(fixedText(s)) + '</td>' +
+              '<td class="num nowrap">' + canBookHtml(s) + '</td><td class="small">' + esc(fixedText(s)) + '</td>' +
               '<td class="num nowrap">' + (s.monthBooked ? esc(mb) : '<span class="tag red">' + esc(mb) + '</span>') + '</td>' +
               '<td class="small">' + (s.lineLinked ? '連携済 ' + esc(s.lineLinkedOn) + (s.lineLinked2 ? '<br>2つ目 ' + esc(s.lineLinkedOn2) : '') : '<span class="muted">未連携</span>') + '</td><td>' + tags(s.flags) + hideCountTag(s) + '</td></tr>';
           }).join('') + '</tbody></table><div class="muted small" style="padding:6px">' + r.students.length + ' 人</div>' : '<div class="muted" style="padding:8px">該当する生徒がいません</div>');
@@ -357,7 +357,7 @@
       var up = (r.upcoming || []).slice(0, 5).map(function (b) { return '<div>' + fmtD(b.date) + ' ' + hm(b.start) + '　' + esc(b.teacherName) + '先生' + (b.online ? '（オンライン）' : '') + '</div>'; }).join('');
       openModal({ title: s.family + ' ' + s.given + '　' + s.id, size: 'narrow',
         body: '<div style="margin-bottom:6px">' + esc(s.kana) + (s.kana2 ? '／' + esc(s.kana2) : '') + '　<span class="muted">' + esc(s.store) + '・' + esc(s.course || 'コース確認中') + '</span>' + (s.status !== '在籍' ? ' <span class="tag orange">' + esc(s.status) + '</span>' : '') + hideCountTag(s) + '</div>' +
-          kv('残り回数／先使い', '<b style="font-size:18px">' + s.remaining + '</b>／' + s.advance) +
+          kv('あと入れられる回数', '<span style="font-size:18px">' + canBookHtml(s) + '</span>' + canBookSub(s)) +
           kv('月の回数', esc(s.monthlyCount)) + kv('固定枠', esc(fixedText(s)) || '<span class="muted">なし</span>') + kv('LINE', lines) +
           (sameLineHtml(r) ? kv('同じ LINE の生徒', sameLineHtml(r)) : '') +
           '<div style="padding:6px 0"><div class="muted small">これからの予約（' + (r.upcoming || []).length + ' 件）</div>' + (up || '<span class="muted">なし</span>') + '</div>' +
@@ -446,7 +446,7 @@
         '<div class="field full"><label><input type="checkbox" id="noRoom"' + (s.noRoom ? ' checked' : '') + '> 教室を使わない（派遣など）</label>' +
         '<div class="hint">この行の予約は、教室の数に数えません（教室の数は「設定」の店舗で決めます）</div></div>' +
         '<div class="field full"><label>備考</label><textarea name="note">' + esc(s.note) + '</textarea></div></form>' +
-        (isNew ? '' : '<div class="readonly-box" style="margin-top:10px"><span>生徒ID <b>' + esc(s.id) + '</b></span><span>残り回数 <b>' + s.remaining + '</b>／先使い <b>' + s.advance + '</b></span><span>回数付与済み月 <b>' + esc(s.grantedMonth) + '</b></span>' +
+        (isNew ? '' : '<div class="readonly-box" style="margin-top:10px"><span>生徒ID <b>' + esc(s.id) + '</b></span><span>あと入れられる回数 ' + canBookHtml(s) + '</span><span class="muted">内訳：残り <b>' + s.remaining + '</b>・先使い <b>' + s.advance + '</b></span><span>回数付与済み月 <b>' + esc(s.grantedMonth) + '</b></span>' +
           '<span>LINE <b>' + (s.lineLinked ? (data.lines || []).map(function (l) { return (data.lines.length > 1 ? l.slot + 'つ目 ' : '連携済み ') + esc(l.linkedOn) + (l.lineName ? '（' + esc(l.lineName) + '）' : ''); }).join('／') || '連携済み ' + esc(s.lineLinkedOn) : '未連携') + '</b></span>' + (sameLineHtml(data) ? '<span>同じ LINE の生徒 <b>' + sameLineHtml(data) + '</b></span>' : '') + '<span>在籍状況変更日 <b>' + esc(s.statusChangedOn || '—') + '</b></span><span>今日以降の予約 <b>' + data.upcoming.length + ' 件</b></span><span>登録 <b>' + fmtDT(s.createdAt) + '</b></span><span>更新 <b>' + fmtDT(s.updatedAt) + '</b></span></div>' +
           '<details style="margin-top:10px"><summary class="muted small">回数の履歴（台帳。新しい順・50件まで）</summary><table class="tbl small"><thead><tr><th>日時</th><th>列</th><th>増減</th><th>理由</th><th>予約ID</th><th>備考</th><th>その後（残り／先使い）</th><th>操作者</th></tr></thead><tbody>' +
           data.ledger.map(function (l) { return '<tr><td class="nowrap">' + fmtDT(l.at) + '</td><td>' + esc(l.col) + '</td><td class="num">' + (l.delta > 0 ? '+' : '') + l.delta + '</td><td>' + esc(l.reason) + '</td><td>' + esc(l.bookingId) + '</td><td>' + esc(l.note) + '</td><td class="num">' + l.remainingAfter + '／' + l.advanceAfter + '</td><td class="small">' + esc(l.operator) + '</td></tr>'; }).join('') + '</tbody></table></details>');
@@ -521,9 +521,18 @@
     if (!id) draw({}); else api('students.get', { studentId: id }).then(function (r) { if (!r.ok) { toast(r.error, 'err'); return; } draw(r); });
     function f(label, input) { return '<div class="field"><label>' + esc(label) + '</label>' + input + '</div>'; }
   }
+  // あと入れられる回数（2026-12-28 にん「残り・先使いが分かりづらい」）：今月・来月に、あと何回予約を入れられるか。サーバーの canBook（予約の追加が見る上限と同じ計算）
+  function canBookList(s) { return (s && s.canBook) || []; }
+  function canBookPlain(s) { return canBookList(s).map(function (x) { return Number(String(x.month).substring(5)) + '月 ' + x.count; }).join('・') || '—'; }
+  function canBookHtml(s) {
+    if (s.status !== '在籍') return '<span class="muted">—</span>';
+    return canBookList(s).map(function (x) { return '<span class="muted small">' + Number(String(x.month).substring(5)) + '月</span> <b>' + x.count + '</b>'; }).join('<span class="muted">・</span>') || '<span class="muted">—</span>';
+  }
+  // 窓の中の小さい字：内訳と、来月の数の出し方
+  function canBookSub(s) { return '<div class="muted small">内訳：残り ' + s.remaining + '・先使い ' + s.advance + '（来月 ＝ 残り ＋ 月の回数 ' + (s.monthlyCount || 0) + ' − 先使い）</div>'; }
   function adjustDialog(s, onDone) {
     openModal({ title: '回数の調整（理由つき）', size: 'narrow', sticky: true,
-      body: '<div class="muted small" style="margin-bottom:8px">' + esc(s.family + ' ' + s.given) + ' さん　いま：残り ' + s.remaining + '・先使い ' + s.advance + '。特例のときだけ使います。台帳に「調整」として残ります。</div>' +
+      body: '<div class="muted small" style="margin-bottom:8px">' + esc(s.family + ' ' + s.given) + ' さん　いま：あと入れられる回数 ' + canBookPlain(s) + '（内訳：残り ' + s.remaining + '・先使い ' + s.advance + '）。足す・引くと、今月も来月も同じ数だけ変わります。特例のときだけ使います。台帳に「調整」として残ります。</div>' +
         '<form id="af"><input type="hidden" name="col" value="remaining">' +   // 2026-12-14 にん：「先使い回数」の選択肢をなくした。いつも残り回数に足す・引く（先使いを直すときは道具で）
         '<div class="field"><label>残り回数の増減（例：+1、-2）</label><input type="number" name="delta" value="1" step="1"></div><div class="field"><label>理由（必須）</label><input type="text" name="note"></div></form>',
       footer: '<button type="button" class="btn sub close">やめる</button><button type="button" class="btn save">調整する</button>',
