@@ -563,8 +563,9 @@
   function loadPhotos(then) { api('teachers.photos').then(function (r) { if (r.ok) { S.photos = r.photos || {}; if (then) then(); } }); }
   function teacherDialog(id, onDone) {
     var me = S.me, t = me.teachers.find(function (x) { return x.id === id; }) || { stores: [], courses: [], active: true, color: '' };
+    // カレンダー色：一覧にない値（Claude から付けた週のカレンダーの色 #RRGGBB。2026-12-26）は選択肢に足して、保存で消えないようにする
     openModal({ title: id ? '先生の編集　' + t.name : '新しい先生', sticky: true,
-      body: '<form class="form" id="tf"><div class="field"><label>名前</label><input type="text" name="name" value="' + esc(t.name) + '"></div><div class="field"><label>カレンダー色</label><select name="color">' + opts(me.lists.colors, t.color, null, null, '（指定なし）') + '</select></div>' +
+      body: '<form class="form" id="tf"><div class="field"><label>名前</label><input type="text" name="name" value="' + esc(t.name) + '"></div><div class="field"><label>カレンダー色</label><select name="color">' + opts(t.color && me.lists.colors.indexOf(t.color) < 0 ? me.lists.colors.concat(t.color) : me.lists.colors, t.color, null, null, '（指定なし）') + '</select></div>' +
         '<div class="field full"><label>担当店舗</label>' + checks('stores', me.stores.map(function (s) { return s.name; }), t.stores) + '</div><div class="field full"><label>対応コース</label>' + checks('courses', me.courses.map(function (c) { return c.name; }), t.courses) + '</div>' +
         '<div class="field"><label>Google アカウント（カレンダーの共有先）</label><input type="email" name="googleAccount" value="' + esc(t.googleAccount) + '"><div class="hint">空欄なら共有しない</div></div><div class="field"><label>状態</label><select name="active"><option value="true"' + (t.active ? ' selected' : '') + '>有効</option><option value="false"' + (!t.active ? ' selected' : '') + '>無効</option></select><div class="hint">無効にすると予約画面・提案から外れます。カレンダーと過去の予約はそのまま</div></div>' +
         // 生徒さんの画面に出さない（2026-12-15 社長：固定・クラスだけの先生。予約は事務が入れる）
@@ -1592,8 +1593,14 @@
         $$('.save', $('#items')).forEach(function (btn) { btn.onclick = function () {
           var el = $('[data-key="' + btn.dataset.key.replace(/"/g, '\\"') + '"]', $('#items'));
           var go = function () { busy(btn, true); api('settings.save', { key: btn.dataset.key, value: el.value }).then(function (r) { busy(btn, false); toast(r.ok ? r.message : r.error, r.ok ? '' : 'err'); if (r.ok) loadItems(); }); };
-          if (btn.dataset.tier !== '2') { go(); return; }
           var s = r.settings.find(function (x) { return x.key === btn.dataset.key; });
+          // すぐ効く設定のうち、確かめの要るもの（移動時間。2026-12-27）：前と後の値と、何が変わるかを見せてから保存する
+          if (btn.dataset.tier !== '2' && s && s.confirm) {
+            if (s.value === el.value) { toast('変更はありません'); return; }
+            confirmBox('設定の変更：' + btn.dataset.key, '「' + s.value + '」→「' + el.value + '」\n\n' + s.effect + '\n\nこの変更は操作ログに残ります。', 'すぐに変える').then(function (yes) { if (yes) go(); else loadItems(); });
+            return;
+          }
+          if (btn.dataset.tier !== '2') { go(); return; }
           if (s && s.value === el.value && (s.pendingValue === null || s.pendingValue === undefined)) { toast('変更はありません'); return; }
           confirmBox('設定の変更：' + btn.dataset.key, '「' + (s ? (s.value === '' ? '空欄' : s.value) : '') + '」→「' + (el.value === '' ? '空欄' : el.value) + '」\n\nいつから：' + fromLabel + 'から。それまでは今の値のままです。\n\n' + (s ? s.effect : '') + '\n\nこの変更は操作ログに残ります。', fromLabel + 'から変える').then(function (yes) { if (yes) go(); else loadItems(); });
         }; });
