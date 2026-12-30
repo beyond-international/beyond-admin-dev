@@ -1050,7 +1050,7 @@
           var good = can.filter(function (t) { return !t.dummy && !(t.status === 'outside' && t.dayOff); }), rest = can.filter(function (t) { return t.dummy || (t.status === 'outside' && t.dayOff); });
           var row = function (t) {
             return '<button type="button" class="pick" data-t="' + esc(t.teacherId) + '"><span class="pick-top"><b>' + esc(t.name) + '</b>' + (t.dummy ? '<span class="tag orange">代講・未定</span>' : '') +
-              (t.status === 'ok' ? '<span class="badge ok">入れられます</span>' : '<span class="badge out">出勤の外</span>') + '</span><span class="pick-note">' + esc(t.note) + (t.storeNote ? '・' + esc(t.storeNote) : '') + (t.roomFull ? '・<b class="roomfull">教室いっぱい</b>' : '') + '</span></button>';
+              (t.status === 'ok' ? '<span class="badge ok">入れられます</span>' : '<span class="badge out">出勤の外</span>') + '</span><span class="pick-note">' + esc(t.note) + (t.storeNote ? '・' + esc(t.storeNote) : '') + (t.roomFull ? '・<b class="roomfull">教室いっぱい</b>' : '') + (t.tripOver ? '・<b class="roomfull">教室の移動が ' + t.tripOver + ' 回に</b>' : '') + '</span></button>';
           };
           box.innerHTML = (good.length ? '<div class="pick-list">' + good.map(row).join('') + '</div>' : '<div class="msg warn">この時間に入れられる先生がいません。「時間を動かす」で別の時間を探してください。</div>') +
             (rest.length ? '<details class="pick-ng"><summary>この日は出勤のない先生・代講・未定（' + rest.length + ' 人）</summary><div class="pick-list" style="margin-top:8px">' + rest.map(row).join('') + '</div></details>' : '') +
@@ -1059,7 +1059,7 @@
             el.onclick = function () {
               var t = r.teachers.find(function (x) { return x.teacherId === el.dataset.t; });
               var text = fmtD(b.date) + ' ' + hm(b.start) + '〜' + hm(b.end) + '　' + b.studentName + ' さん\n' + b.teacherName + ' → ' + t.name + ' 先生' +
-                (t.status === 'outside' ? '\n\n' + t.name + ' 先生の出勤に ' + partsText(t.parts) + ' を臨時出勤として足して入れます。' : '') + (t.storeNote ? '\n（' + t.storeNote + '）' : '') + (t.roomFull ? '\n（教室いっぱい。入れると教室の数を超えます）' : '');
+                (t.status === 'outside' ? '\n\n' + t.name + ' 先生の出勤に ' + partsText(t.parts) + ' を臨時出勤として足して入れます。' : '') + (t.storeNote ? '\n（' + t.storeNote + '）' : '') + (t.roomFull ? '\n（教室いっぱい。入れると教室の数を超えます）' : '') + (t.tripOver ? '\n（' + t.name + ' 先生のこの日の教室の移動が ' + t.tripOver + ' 回になります。決まりより多くなります）' : '');
               confirmBox('先生を替える', text, '替える').then(function (yes) {
                 if (!yes) return;
                 withExtend('bookings.move', { bookingId: b.id, teacherId: t.teacherId, date: b.date, start: hm(b.start), online: !!b.online, extendShift: t.status === 'outside' }, moveDone(close, onDone));
@@ -1096,7 +1096,7 @@
             if (!r.ok) { box.innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
             $('#dwork', bg).innerHTML = esc(r.teacherName) + ' 先生の出勤　' + (r.slots.length ? '<b>' + r.slots.map(function (s) { return hm(s.start) + '〜' + hm(s.end) + '・' + esc(s.store || 'どこでも'); }).join('、') + '</b>'
               : '<b>' + (r.off ? 'この日はお休みです' + (r.offNote ? '（' + esc(r.offNote) + '）' : '') : 'この日は出勤がありません') + '</b>');
-            box.innerHTML = r.times.length ? '<div class="times">' + r.times.map(function (m) { return '<button type="button" class="tbtn" data-m="' + m + '">' + hm(m) + ((r.fullTimes || []).indexOf(m) >= 0 ? '<br><span class="small roomfull">教室いっぱい</span>' : '') + '</button>'; }).join('') + '</div>'
+            box.innerHTML = r.times.length ? '<div class="times">' + r.times.map(function (m) { return '<button type="button" class="tbtn" data-m="' + m + '">' + hm(m) + ((r.fullTimes || []).indexOf(m) >= 0 ? '<br><span class="small roomfull">教室いっぱい</span>' : '') + ((r.tripTimes || []).indexOf(m) >= 0 ? '<br><span class="small roomfull">移動が多い</span>' : '') + '</button>'; }).join('') + '</div>'
               : '<div class="muted" style="padding:8px 0">この日に入れられる時間はありません。前の日・次の日を見るか、下の「ほかの時間に入れる」で。</div>';
             $$('.tbtn', box).forEach(function (el) { el.onclick = function () { send(Number(el.dataset.m)); }; });
           });
