@@ -420,10 +420,13 @@ a.homelink { display: block; text-decoration: none; font-size: 15px; }
   table.tbl.cards td input, table.tbl.cards td select, table.tbl.cards td textarea { flex: 1; min-width: 0; width: auto !important; }
   table.tbl.cards td input[type=checkbox] { flex: none; width: 22px !important; }
   .loading:has(> *) { padding: 0; text-align: left; color: inherit; }
-  /* 一覧のカードは、選ぶのに要る行だけ（くわしいことは押した先の窓に出る） */
-  .l-st td[data-label=生徒ID], .l-st td[data-label=フリガナ], .l-st td[data-label=LINE], .l-bk td[data-label=予約ID] { display: none !important; }
+  /* 一覧のカードは、パソコンと同じ項目を全部出す（2026-12-30 にん）。空の項目だけ出さない。生徒と先生は名前を先頭に */
+  .l-st table.tbl.cards tbody tr, .l-tc table.tbl.cards tbody tr { display: flex; flex-direction: column; }
+  .l-st td[data-label=氏名] { order: -1; }
+  .l-tc td:first-child { order: -2; }
+  .l-tc td[data-label=名前] { order: -1; }
+  .l-tc td[data-label^=Google] { overflow-wrap: anywhere; }
   .l-st td[data-label=氏名], .l-bk td[data-label=生徒] { font-size: 17px !important; font-weight: 700; }
-  .l-tc td[data-label=先生ID], .l-tc td[data-label^=Google], .l-tc td[data-label=色], .l-tc td[data-label=ひとこと], .l-tc td[data-label=対応コース] { display: none !important; }
   .l-tc td[data-label=名前] { font-size: 17px !important; font-weight: 700; }
   .btn.ghost { white-space: nowrap; }
   #sq, #sid { flex: 1 1 100% !important; }

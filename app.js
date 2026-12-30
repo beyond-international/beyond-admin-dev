@@ -329,10 +329,10 @@
         $('#list').innerHTML = note + (r.students.length ? '<table class="tbl"><thead><tr><th>生徒ID</th><th>氏名</th><th>フリガナ</th><th>店舗</th><th>コース</th><th>在籍</th><th>あと入れられる回数</th><th>固定枠</th><th>' + esc(ml) + 'の予約</th><th>LINE</th><th>印</th></tr></thead><tbody>' +
           r.students.map(function (s) {
             var mb = s.monthBooked + '／' + (s.monthlyCount || 0);
-            return '<tr class="click ' + (s.status === '在籍' ? '' : 'dim') + '" data-id="' + esc(s.id) + '"><td>' + esc(s.id) + '</td><td class="nowrap">' + esc(s.family + ' ' + s.given) + '</td><td class="nowrap">' + esc(s.kana) + (s.kana2 ? '<br>' + esc(s.kana2) : '') + '</td><td>' + esc(s.store) + '</td><td class="nowrap">' + esc(s.course) + '</td><td>' + esc(s.status) + '</td>' +
+            return '<tr class="click ' + (s.status === '在籍' ? '' : 'dim') + '" data-id="' + esc(s.id) + '"><td>' + esc(s.id) + '</td><td class="nowrap">' + esc(s.family + ' ' + s.given) + '</td><td class="nowrap"><span>' + esc(s.kana) + (s.kana2 ? '<br>' + esc(s.kana2) : '') + '</span></td><td>' + esc(s.store) + '</td><td class="nowrap">' + esc(s.course) + '</td><td>' + esc(s.status) + '</td>' +
               '<td class="num nowrap">' + canBookHtml(s) + '</td><td class="small">' + esc(fixedText(s)) + '</td>' +
               '<td class="num nowrap">' + (s.monthBooked ? esc(mb) : '<span class="tag red">' + esc(mb) + '</span>') + '</td>' +
-              '<td class="small">' + (s.lineLinked ? '連携済 ' + esc(s.lineLinkedOn) + (s.lineLinked2 ? '<br>2つ目 ' + esc(s.lineLinkedOn2) : '') : '<span class="muted">未連携</span>') + '</td><td>' + tags(s.flags) + hideCountTag(s) + '</td></tr>';
+              '<td class="small">' + (s.lineLinked ? '<span>連携済 ' + esc(s.lineLinkedOn) + (s.lineLinked2 ? '<br>2つ目 ' + esc(s.lineLinkedOn2) : '') + '</span>' : '<span class="muted">未連携</span>') + '</td><td>' + tags(s.flags) + hideCountTag(s) + '</td></tr>';
           }).join('') + '</tbody></table><div class="muted small" style="padding:6px">' + r.students.length + ' 人</div>' : '<div class="muted" style="padding:8px">該当する生徒がいません</div>');
         $$('tr.click', $('#list')).forEach(function (tr) { tr.onclick = function () { if (isNarrow()) studentQuickView(tr.dataset.id, load); else studentDialog(tr.dataset.id, load); }; });   // スマホ幅は、先に中身を見せる窓（そこから「名簿を直す」）
       });
@@ -357,12 +357,17 @@
       var s = r.student;
       var kv = function (k, v) { return '<div class="row between" style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="muted small">' + esc(k) + '</span><span style="text-align:right">' + v + '</span></div>'; };
       var lines = (r.lines || []).map(function (l) { return (r.lines.length > 1 ? l.slot + 'つ目 ' : '') + esc(l.linkedOn) + (l.lineName ? '（' + esc(l.lineName) + '）' : ''); }).join('<br>') || (s.lineLinked ? '連携済み ' + esc(s.lineLinkedOn) : '<span class="muted">未連携</span>');
-      var up = (r.upcoming || []).slice(0, 5).map(function (b) { return '<div>' + fmtD(b.date) + ' ' + hm(b.start) + '　' + esc(b.teacherName) + '先生' + (b.online ? '（オンライン）' : '') + '</div>'; }).join('');
+      var up = (r.upcoming || []).map(function (b) { return '<div>' + fmtD(b.date) + ' ' + hm(b.start) + '　' + esc(b.teacherName) + '先生' + (b.online ? '（オンライン）' : '') + '</div>'; }).join('');
+      // 名簿のほかの項目（2026-12-30 にん「絞らずに全部出す」）：入っているものだけ
+      var more = [['在籍状況', s.status + (s.statusChangedOn ? '（' + s.statusChangedOn + ' に変更）' : '')], ['申請', s.requestKind ? s.requestKind + '（適用月 ' + s.applyMonth + (s.requestDate ? '・申請日 ' + s.requestDate : '') + '）' : ''],
+        ['入会日', s.joinedOn], ['希望の先生', (s.preferredTeachers || []).map(teacherName).join('、')], ['使用教材', s.textbook], ['英検取得級', s.eiken], ['回数付与済み月', s.grantedMonth], ['教室', s.noRoom ? '使わない（派遣など）' : '']]
+        .filter(function (x) { return x[1]; }).map(function (x) { return kv(x[0], esc(x[1])); }).join('') +
+        (s.note ? '<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="muted small">備考</div><div style="white-space:pre-wrap">' + esc(s.note) + '</div></div>' : '');
       openModal({ title: s.family + ' ' + s.given + '　' + s.id, size: 'narrow',
         body: '<div style="margin-bottom:6px">' + esc(s.kana) + (s.kana2 ? '／' + esc(s.kana2) : '') + '　<span class="muted">' + esc(s.store) + '・' + esc(s.course || 'コース確認中') + '</span>' + (s.status !== '在籍' ? ' <span class="tag orange">' + esc(s.status) + '</span>' : '') + hideCountTag(s) + '</div>' +
           kv('あと入れられる回数', '<span style="font-size:18px">' + canBookHtml(s) + '</span>' + canBookSub(s)) +
           kv('月の回数', esc(s.monthlyCount)) + kv('固定枠', esc(fixedText(s)) || '<span class="muted">なし</span>') + kv('LINE', lines) +
-          (sameLineHtml(r) ? kv('同じ LINE の生徒', sameLineHtml(r)) : '') +
+          (sameLineHtml(r) ? kv('同じ LINE の生徒', sameLineHtml(r)) : '') + more +
           '<div style="padding:6px 0"><div class="muted small">これからの予約（' + (r.upcoming || []).length + ' 件）</div>' + (up || '<span class="muted">なし</span>') + '</div>' +
           '<div class="bigacts" style="margin:12px 0 0"><button type="button" class="btn editst">名簿を直す</button><button type="button" class="btn sub adjust">回数の調整</button></div><div class="muted small">「名簿を直す」：お名前・コース・固定のレッスン・休会や退会・LINE の解除など</div>',
         left: '<a class="btn ghost" href="#bookings?studentId=' + esc(s.id) + '">予約を見る</a>',
