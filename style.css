@@ -126,9 +126,8 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
 .tabs button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
 #bulkbar { background: var(--blue-light); border-radius: 8px; padding: 4px 10px; }
 
-/* スマホ幅（2026-10-19 B-3。社長がスマホで運営する）：上のメニューは「☰」で折りたたみ、表は 1 件ずつのカードに。対象はホーム・LINE連携・生徒。ほかのページは「パソコンでご覧ください」の帯 */
+/* スマホ幅（2026-10-19 B-3。社長がスマホで運営する）：上のメニューは「☰」で折りたたみ、表は 1 件ずつのカードに。2026-12-30 から全部のページが対象（末尾にも続き） */
 .topbar .navbtn { display: none; }
-.pc-note { display: none; }
 @media (max-width: 640px) {
   .topbar { height: auto; min-height: 48px; padding: 0 12px; gap: 8px; flex-wrap: wrap; }
   .topbar .brand { flex: 1; font-size: 14px; min-height: 48px; display: flex; align-items: center; }
@@ -140,7 +139,6 @@ table.tbl td.actions .btn + .btn { margin-left: 4px; }
   .page { padding: 12px 12px 60px; }
   .page h2 { flex-wrap: wrap; gap: 2px 10px; font-size: 17px; }
   .page h3 { font-size: 15px; }
-  .pc-note { display: block; }
   .toolbar .grow { display: none; }
   .form { grid-template-columns: 1fr; }
   .modal-bg { padding: 8px 6px; }
@@ -394,3 +392,67 @@ a.homelink { display: block; text-decoration: none; font-size: 15px; }
 /* 時間割：代講・未定の先生の予約（日の表示）。目立ちすぎないオレンジの点線の枠 */
 .tt-bk.dummy, .ttd-it.dummy { outline: 2px dashed #e08a2e; outline-offset: -2px; }
 .ttm-bar i.bk.dummy { outline: 1px dashed #e08a2e; }
+
+/* 全部のページをスマホだけで（2026-12-30。screen-admin.md 17章）。字は 16px（iPhone は 16px より小さい欄を押すと画面が勝手に拡大する）、押す所は高さ 44px */
+.sp-only, .foldbtn { display: none; }
+@media (max-width: 640px) {
+  .sp-only { display: flex; }
+  .pc-only { display: none !important; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; min-height: 44px; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; flex: none; }
+  .btn { min-height: 44px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; white-space: normal; }
+  .btn.small { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+  .btn.sp-only { display: flex; width: 100%; }
+  /* 絞り込みは「絞り込み ▾」で開く。ふだんは検索と追加だけ */
+  .toolbar > * { max-width: 100%; }
+  .toolbar.foldable .foldbtn { display: inline-flex; flex: 1; }
+  .toolbar.foldable input[type=search] { width: 100% !important; }
+  .toolbar.foldable > .btn.keep { flex: 1; }
+  .toolbar.foldable:not(.open) > *:not(.keep) { display: none; }
+  .toolbar.foldable.open > select { width: 100%; }
+  .toolbar.foldable.open > input[type=date] { flex: 1; min-width: 40%; }
+  .toolbar label { font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+  .spall { align-items: center; gap: 8px; padding: 8px 4px; font-size: 14px; }
+  table.tbl.cards td.actions .act { display: none; }
+  .card table.tbl.cards td.actions .act { display: inline-flex; }   /* ホームの今日・明日の「期限後欠席」はそのまま */
+  table.tbl.cards td { font-size: 15px; }
+  table.tbl.cards td[data-label]::before { font-size: 12px; flex-basis: 6.5em; white-space: normal; }
+  table.tbl.cards td input, table.tbl.cards td select, table.tbl.cards td textarea { flex: 1; min-width: 0; width: auto !important; }
+  table.tbl.cards td input[type=checkbox] { flex: none; width: 22px !important; }
+  .loading:has(> *) { padding: 0; text-align: left; color: inherit; }
+  /* 一覧のカードは、選ぶのに要る行だけ（くわしいことは押した先の窓に出る） */
+  .l-st td[data-label=生徒ID], .l-st td[data-label=フリガナ], .l-st td[data-label=LINE], .l-bk td[data-label=予約ID] { display: none !important; }
+  .l-st td[data-label=氏名], .l-bk td[data-label=生徒] { font-size: 17px !important; font-weight: 700; }
+  .l-tc td[data-label=先生ID], .l-tc td[data-label^=Google], .l-tc td[data-label=色], .l-tc td[data-label=ひとこと], .l-tc td[data-label=対応コース] { display: none !important; }
+  .l-tc td[data-label=名前] { font-size: 17px !important; font-weight: 700; }
+  .btn.ghost { white-space: nowrap; }
+  #sq, #sid { flex: 1 1 100% !important; }
+  .modal:has(#sf) .left .adjust, .modal:has(#sf) .left > a { display: none; }   /* 名簿を直す窓：回数の調整と予約は、手前の窓にある */
+  /* 窓：保存・閉じる はいつも下に見える */
+  .modal-bg { overscroll-behavior: contain; }
+  .modal .mh { position: sticky; top: -8px; background: #fff; z-index: 3; border-radius: 12px 12px 0 0; }
+  .modal .mh button { min-width: 44px; min-height: 44px; font-size: 26px; }
+  .modal .mf { position: sticky; bottom: -8px; background: #fff; z-index: 3; border-radius: 0 0 12px 12px; }
+  .modal .mf .left { flex: 1 1 100%; }
+  .modal .mf > .btn { flex: 1; }
+  .field label { font-size: 13px; }
+  .field .hint { font-size: 12px; }
+  .field .checks { gap: 6px 14px; }
+  .field .checks label { font-size: 15px; min-height: 40px; }
+  .field label:has(> input[type=checkbox]) { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 14px; }
+  .field .row > select, .field .row > input { flex: 1; width: auto !important; min-width: 0; }
+  /* 固定枠の 1 本 */
+  .fx { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #f7f9fb; }
+  .fx > select { flex: 1 1 40% !important; }
+  .fx label.small { font-size: 14px; display: inline-flex !important; align-items: center; gap: 4px; margin: 4px 0; }
+  .fx .fx-from, .fx .fx-until { width: 170px !important; }
+  /* シフト：選んだ先生の 1 日ずつの行 */
+  .spdays { display: flex; flex-direction: column; gap: 4px; }
+  .spday { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: left; }
+  .spday.none { background: #eef1f4; color: var(--muted); }
+  .spday.today { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .spday > b { flex: 0 0 6em; }
+  .spday b.sat { color: #2b5d8c; } .spday b.sun { color: #b3261e; }
+  .spday .spiv { flex: 1; font-size: 15px; }
+  .spday .spmk { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+}

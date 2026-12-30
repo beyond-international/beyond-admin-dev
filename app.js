@@ -99,6 +99,7 @@
     var close = function () { bg.remove(); };
     $('.x', bg).onclick = close;
     $$('.close', bg).forEach(function (b) { b.onclick = close; });
+    $$('.mf a[href^="#"]', bg).forEach(function (a) { a.addEventListener('click', close); });
     bg.addEventListener('click', function (e) { if (e.target === bg && !o.sticky) close(); });
     if (o.onOpen) o.onOpen(bg, close);
     return { el: bg, close: close };
@@ -121,16 +122,15 @@
 
   // ---------- 枠組みとログイン ----------
   var PAGES = [['home', 'ホーム'], ['timetable', '時間割'], ['registrations', 'LINE連携'], ['students', '生徒'], ['teachers', '先生'], ['shifts', 'シフト'], ['bookings', '予約'], ['results', '実績'], ['settings', '設定'], ['logs', 'ログ'], ['staff', 'スタッフ']];
-  // スマホで使うページ（2026-10-19 B-3）：ホーム・LINE連携・生徒。ほかは狭い幅で「パソコンでご覧ください」の帯を出す（中身は隠さない）。2026-12-14：時間割を足した
-  var PHONE_PAGES = ['home', 'timetable', 'registrations', 'students', 'bookings'];   // 2026-12-20：予約を足した（ホームの「先生が決まっていない予約」から開くため）
+  // スマホ幅（2026-12-30 にん「PC でできてスマホでできないことを無くす」。社長はスマホだけで使う）：全部のページを、スマホで最後まで操作できる形にする。docs/screen-admin.md 17章
   function isNarrow() { return window.matchMedia && window.matchMedia('(max-width: 640px)').matches; }
   function shell(inner) {
     var nav = PAGES.map(function (p) { return '<a href="#' + p[0] + '" class="' + (S.page === p[0] ? 'on' : '') + '">' + p[1] + '</a>'; }).join('');
-    var note = PHONE_PAGES.indexOf(S.page) < 0 ? '<div class="pc-note msg info small">この画面はパソコンでご覧ください（スマホでは表が見づらいことがあります）。スマホで使えるのは、ホーム・時間割・LINE連携・生徒・予約です。</div>' : '';
     app.innerHTML = '<div class="topbar"><div class="brand">' + esc(CFG.schoolName) + ' 予約管理' + (CFG.envLabel ? '<span class="env">' + esc(CFG.envLabel) + '</span>' : '') + '</div>' +
       '<button type="button" class="navbtn" id="navbtn" aria-label="メニュー">☰</button><nav>' + nav + '</nav>' +
-      '<div class="who">' + esc(S.me.staff.name || S.me.staff.email) + ' <button type="button" id="logout">ログアウト</button></div></div><div class="page" id="view">' + note + inner + '</div>';
+      '<div class="who">' + esc(S.me.staff.name || S.me.staff.email) + ' <button type="button" id="logout">ログアウト</button></div></div><div class="page" id="view">' + inner + '</div>';
     $('#logout').onclick = function () { sb.auth.signOut(); };
+    $$('.foldbtn').forEach(function (b) { b.onclick = function () { b.closest('.toolbar').classList.toggle('open'); }; });   // スマホ幅：絞り込みの開け閉め
     $('#navbtn').onclick = function () { $('.topbar').classList.toggle('open'); };   // スマホ幅だけ見える（CSS）
     return $('#view');
   }
@@ -144,6 +144,9 @@
     });
   }
   new MutationObserver(function () { cardLabels(document); }).observe(document.body, { childList: true, subtree: true });
+  // LINE のトークからリンクを開くと LINE の中のブラウザになり、Google のログインが断られる。openExternalBrowser=1 を付けると、LINE がいつものブラウザで開く
+  var FOLD = '<button type="button" class="btn sub keep foldbtn">絞り込み ▾</button>';
+  if (/\bLine\//i.test(navigator.userAgent) && !/openExternalBrowser=1/.test(location.search)) location.replace(location.pathname + '?openExternalBrowser=1' + location.hash);
   function renderLogin(msg) {
     var dev = CFG.devLogin ? '<div class="card" style="text-align:left;margin-top:24px"><div class="muted small">開発用：メールとパスワードでログイン（本番にはありません）</div><div class="field"><label>メール</label><input type="email" id="dev-email"></div><div class="field"><label>パスワード</label><input type="password" id="dev-pass"></div><button type="button" class="btn sub" id="dev-login">ログイン</button></div>' : '';
     app.innerHTML = '<div class="login"><h1>' + esc(CFG.schoolName) + ' 予約管理</h1><div class="note">運営のスタッフの Google アカウントでログインしてください。</div>' + (msg ? '<div class="msg err">' + esc(msg) + '</div>' : '') +
@@ -301,14 +304,14 @@
   function pageStudents() {
     var q = S.query;
     var v = shell('<h2>生徒 <span class="sub">名簿の登録・編集、LINE 連携、回数の調整</span></h2>' +
-      '<div class="toolbar"><input type="search" id="q" placeholder="氏名・フリガナ・生徒ID" value="' + esc(q.q || '') + '" style="width:260px">' +
+      '<div class="toolbar foldable"><input type="search" id="q" class="keep" placeholder="氏名・フリガナ・生徒ID" value="' + esc(q.q || '') + '" style="width:260px">' + FOLD +
       '<select id="status"><option value="">在籍状況：すべて</option>' + opts(['在籍', '休会', '退会'], q.status || '') + '</select>' +
       '<select id="store"><option value="">店舗：すべて</option>' + opts(S.me.stores.map(function (s) { return s.name; }), q.store || '') + '</select>' +
       // 固定と、対象月の予約の本数での絞り込み（2026-12-15 社長「フレキシブルで、まだ予約していない方」を探す。screen-admin.md 1.1b）。対象月は API の既定＝受付中のいちばん先の月
       '<select id="fixed"><option value="">固定：すべて</option>' + opts([['yes', '固定あり'], ['no', '固定なし（フレキシブル）']], q.fixed || '', function (x) { return x[1]; }, function (x) { return x[0]; }) + '</select>' +
       '<select id="month" title="予約の本数を数える月">' + opts(monthChoices(), q.month || '', function (m) { return Number(m.substring(5)) + '月'; }, null, '（受付中の月）') + '</select>' +
       '<select id="booked"><option value="">予約：すべて</option><option value="none">予約がまだ（0 本）</option><option value="short">予約が月の回数より少ない</option></select>' +
-      '<button type="button" class="btn sub" id="search">検索</button><span class="grow"></span><button type="button" class="btn sub" id="xlsx">Excel に出す</button><button type="button" class="btn" id="new">＋ 新規登録</button></div><div id="list" class="loading">読み込み中…</div>');
+      '<button type="button" class="btn sub" id="search">検索</button><span class="grow"></span><button type="button" class="btn sub" id="xlsx">Excel に出す</button><button type="button" class="btn keep" id="new">＋ 新規登録</button></div><div id="list" class="loading l-st">読み込み中…</div>');
     if (q.booked) $('#booked').value = q.booked;
     var last = [], lastMonth = '';
     var mLabel = function (m) { return m ? Number(m.substring(5)) + '月' : ''; };
@@ -331,7 +334,7 @@
               '<td class="num nowrap">' + (s.monthBooked ? esc(mb) : '<span class="tag red">' + esc(mb) + '</span>') + '</td>' +
               '<td class="small">' + (s.lineLinked ? '連携済 ' + esc(s.lineLinkedOn) + (s.lineLinked2 ? '<br>2つ目 ' + esc(s.lineLinkedOn2) : '') : '<span class="muted">未連携</span>') + '</td><td>' + tags(s.flags) + hideCountTag(s) + '</td></tr>';
           }).join('') + '</tbody></table><div class="muted small" style="padding:6px">' + r.students.length + ' 人</div>' : '<div class="muted" style="padding:8px">該当する生徒がいません</div>');
-        $$('tr.click', $('#list')).forEach(function (tr) { tr.onclick = function () { if (isNarrow()) studentQuickView(tr.dataset.id, load); else studentDialog(tr.dataset.id, load); }; });   // スマホ幅は見るだけの窓（2026-10-19）
+        $$('tr.click', $('#list')).forEach(function (tr) { tr.onclick = function () { if (isNarrow()) studentQuickView(tr.dataset.id, load); else studentDialog(tr.dataset.id, load); }; });   // スマホ幅は、先に中身を見せる窓（そこから「名簿を直す」）
       });
     };
     $('#search').onclick = load; $('#q').onkeydown = function (e) { if (e.key === 'Enter') load(); };
@@ -347,7 +350,7 @@
     if (q.id) { if (isNarrow()) studentQuickView(q.id, load); else studentDialog(q.id, load); }
   }
 
-  /** スマホ幅の「見るだけの窓」（2026-10-19 B-3）：氏名・コース・残り回数・固定枠・LINE・これからの予約。できるのは「回数の調整」だけ。名簿の編集はパソコンで */
+  /** スマホ幅の「見るだけの窓」（2026-10-19 B-3）：氏名・コース・残り回数・固定枠・LINE・これからの予約。2026-12-30：「名簿を直す」で、パソコンと同じ編集の窓を開く */
   function studentQuickView(id, onDone) {
     api('students.get', { studentId: id }).then(function (r) {
       if (!r.ok) { toast(r.error, 'err'); return; }
@@ -361,10 +364,11 @@
           kv('月の回数', esc(s.monthlyCount)) + kv('固定枠', esc(fixedText(s)) || '<span class="muted">なし</span>') + kv('LINE', lines) +
           (sameLineHtml(r) ? kv('同じ LINE の生徒', sameLineHtml(r)) : '') +
           '<div style="padding:6px 0"><div class="muted small">これからの予約（' + (r.upcoming || []).length + ' 件）</div>' + (up || '<span class="muted">なし</span>') + '</div>' +
-          '<div class="muted small" style="margin-top:6px">名簿の編集（コース・固定枠・LINE の解除など）はパソコンの画面で。ここでは回数の調整だけできます。</div>',
-        left: '<button type="button" class="btn sub adjust">回数の調整</button><a class="btn ghost" href="#bookings?studentId=' + esc(s.id) + '">予約を見る</a>',
+          '<div class="bigacts" style="margin:12px 0 0"><button type="button" class="btn editst">名簿を直す</button><button type="button" class="btn sub adjust">回数の調整</button></div><div class="muted small">「名簿を直す」：お名前・コース・固定のレッスン・休会や退会・LINE の解除など</div>',
+        left: '<a class="btn ghost" href="#bookings?studentId=' + esc(s.id) + '">予約を見る</a>',
         footer: '<button type="button" class="btn sub close">閉じる</button>',
         onOpen: function (bg, close) {
+          $('.editst', bg).onclick = function () { close(); studentDialog(id, onDone); };
           $('.adjust', bg).onclick = function () { adjustDialog(s, function () { close(); if (onDone) onDone(); studentQuickView(id, onDone); }); };
           $$('.sameline', bg).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); close(); studentQuickView(a.dataset.id, onDone); }; });
         } });
@@ -548,16 +552,17 @@
   // ---------- 先生 ----------
   function pageTeachers() {
     var v = shell('<h2>先生 <span class="sub">名前・担当店舗・対応コース・Google アカウント・カレンダー</span></h2>' +
-      '<div class="toolbar"><span class="muted small">写真は先生の行を押して登録します（生徒の先生選択画面に出ます。なければ頭文字の丸）</span><span class="grow"></span><button type="button" class="btn sub" id="cal">カレンダーを作成・共有（未作成の先生）</button><button type="button" class="btn" id="new">＋ 新しい先生</button></div><div id="list"></div>');
+      '<div class="toolbar"><span class="muted small">写真は先生の行を押して登録します（生徒の先生選択画面に出ます。なければ頭文字の丸）</span><label class="small"><input type="checkbox" id="offt"' + (isNarrow() ? '' : ' checked') + '> 無効の先生も出す</label><span class="grow"></span><button type="button" class="btn sub" id="cal">カレンダーを作成・共有（未作成の先生）</button><button type="button" class="btn" id="new">＋ 新しい先生</button></div><div id="list" class="l-tc"></div>');
     var draw = function () {
       $('#list').innerHTML = '<table class="tbl"><thead><tr><th></th><th>先生ID</th><th>名前</th><th>担当店舗</th><th>対応コース</th><th>Google アカウント</th><th>色</th><th>ひとこと</th><th>カレンダー</th><th>状態</th></tr></thead><tbody>' +
-        S.me.teachers.map(function (t) {
+        S.me.teachers.filter(function (t) { return t.active || $('#offt').checked; }).map(function (t) {
           return '<tr class="click ' + (t.active ? '' : 'dim') + '" data-id="' + esc(t.id) + '"><td>' + thumb(t) + '</td><td>' + esc(t.id) + '</td><td class="nowrap">' + esc(t.name) + '</td><td>' + esc(t.stores.join('、')) + '</td><td>' + esc(t.courses.join('、')) + '</td><td class="small">' + esc(t.googleAccount) + '</td><td>' + esc(t.color) + '</td><td class="small">' + esc(t.message) + '</td>' +
             '<td>' + (t.hasCalendar ? '作成済' : '<span class="tag yellow">未作成</span>') + '</td><td class="nowrap">' + (t.active ? '有効' : '無効') + (t.noSelf ? ' <span class="tag" title="生徒さんの画面に出さない（予約は事務が入れる先生）">画面に出さない</span>' : '') + (t.selfEarly ? ' <span class="tag" title="午前も、生徒さんの画面から予約できる（2026-12-21）">午前も</span>' : '') + '</td></tr>';
         }).join('') + '</tbody></table>';
       $$('tr.click', $('#list')).forEach(function (tr) { tr.onclick = function () { teacherDialog(tr.dataset.id, reload); }; });
     };
     var reload = function () { api('me').then(function (r) { if (r.ok) { S.me = r; draw(); loadPhotos(draw); } }); };
+    $('#offt').onchange = draw;
     $('#new').onclick = function () { teacherDialog('', reload); };
     $('#cal').onclick = function () {
       var btn = $('#cal');
@@ -607,7 +612,7 @@
     var v = shell('<h2>シフト <span class="sub">基本パターン（毎週）＋休み・臨時出勤（日付指定）。マスを押すと、その日の休み・臨時出勤を入れられます</span></h2>' +
       '<div class="toolbar"><button type="button" class="btn sub small" id="prev">‹ 前の月</button><b id="mlabel" style="font-size:16px"></b><button type="button" class="btn sub small" id="next">次の月 ›</button><span class="grow"></span>' +
       '<button type="button" class="btn sub" id="xlsx">Excel に出す</button><button type="button" class="btn sub" id="regen">枠を作り直す（復旧用）</button><button type="button" class="btn sub" id="closure">教室のお休みを入れる</button><button type="button" class="btn" id="newbase">＋ 基本パターンを足す</button></div>' +
-      '<div class="legend"><span><i style="background:#fdecea"></i>休みが入っている日</span><span><i style="background:#e6f4ea"></i>臨時出勤の日</span><span><span class="bk">2</span> 予約中の件数</span></div><div id="grid" class="loading">読み込み中…</div><div id="below"></div>');
+      '<div class="legend pc-only"><span><i style="background:#fdecea"></i>休みが入っている日</span><span><i style="background:#e6f4ea"></i>臨時出勤の日</span><span><span class="bk">2</span> 予約中の件数</span></div><div id="grid" class="loading">読み込み中…</div><div id="below"></div>');
     var go = function (m) { location.hash = '#shifts?month=' + m; };
     $('#prev').onclick = function () { go(addMonths(month, -1)); }; $('#next').onclick = function () { go(addMonths(month, 1)); };
     $('#mlabel').textContent = month.substring(0, 4) + '年' + (+month.substring(5)) + '月';
@@ -624,18 +629,22 @@
             return '<td class="' + cls + '" data-t="' + esc(t.id) + '" data-d="' + d.ymd + '">' + ivs.map(function (iv) { return '<span class="iv">' + hm(iv.start).replace(/^0/, '') + '-' + hm(iv.end).replace(/^0/, '') + '</span>'; }).join('') + (n ? '<span class="bk">' + n + '</span>' : '') + '</td>';
           }).join('') + '</tr>';
         }).join('');
+        // スマホ幅（2026-12-30）：31 日ぶんの細かい表の代わりに、先生を 1 人選ぶ → その先生の 1 日ずつの行（押すと、その日の休み・臨時出勤）
+        var narrow = isNarrow(), one = narrow ? r.teachers.find(function (t) { return t.id === S.shiftT; }) : null;
+        if (narrow) { $('#grid').className = ''; drawPhone(r, one, exByKey); } else
         $('#grid').innerHTML = '<div class="shift-grid"><table><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
         $$('td.cell', $('#grid')).forEach(function (td) { td.onclick = function () { cellDialog(td.dataset.t, td.dataset.d, r, load); }; });
         // 下の 2 つの一覧は、API が先生ごと（teacher_id の順）に並べて返す。先生のまとまりで背景を交互に変え、2 行目からは先生の名前を薄くする（探しやすく。2026-12-14）
         var grp = function (list) { var g = -1, prev = null; return list.map(function (s) { var first = s.teacherId !== prev; if (first) g++; prev = s.teacherId; return { first: first, cls: 'g' + (g % 2) + (first ? ' gfirst' : '') }; }); };
         var tname = function (s, gi) { return '<td class="nowrap tn' + (gi.first ? '' : ' cont') + '">' + esc(teacherName(s.teacherId)) + '</td>'; };
         var kindTag = function (k) { return '<span class="tag ' + (k === '休み' ? 'red' : k === '臨時出勤' ? 'green' : '') + '">' + esc(k) + '</span>'; };
-        var gb = grp(r.base), ge = grp(r.exceptions);
-        var base = '<table class="tbl shiftlist"><thead><tr><th>ID</th><th>先生</th><th>曜日</th><th>時間</th><th>店舗</th><th>適用開始</th><th>適用終了</th><th>備考</th><th></th></tr></thead><tbody>' + r.base.map(function (s, i) {
+        var mineOnly = function (list) { return narrow ? list.filter(function (x) { return one && x.teacherId === one.id; }) : list; };
+        var bList = mineOnly(r.base), eList = mineOnly(r.exceptions), gb = grp(bList), ge = grp(eList);
+        var base = '<table class="tbl shiftlist"><thead><tr><th>ID</th><th>先生</th><th>曜日</th><th>時間</th><th>店舗</th><th>適用開始</th><th>適用終了</th><th>備考</th><th></th></tr></thead><tbody>' + bList.map(function (s, i) {
           return '<tr class="' + gb[i].cls + '"><td>' + esc(s.id) + '</td>' + tname(s, gb[i]) + '<td class="nowrap">' + esc(s.weekday) + '</td><td class="nowrap">' + esc(s.start + '〜' + s.end) + '</td><td class="nowrap">' + esc(s.store || 'どこでも') + '</td><td class="nowrap">' + esc(s.validFrom) + '</td><td class="nowrap">' + esc(s.validTo) + '</td><td class="small">' + esc(s.note) + (s.errors.length ? '<div class="msg err small" style="margin:2px 0">' + esc(s.errors.join('／')) + '</div>' : '') + '</td>' +
             '<td class="actions"><button type="button" class="btn small sub edit" data-id="' + esc(s.id) + '">編集</button><button type="button" class="btn small danger del" data-id="' + esc(s.id) + '">削除</button></td></tr>';
         }).join('') + '</tbody></table>';
-        var exc = r.exceptions.length ? '<table class="tbl shiftlist"><thead><tr><th>ID</th><th>先生</th><th>種別</th><th>日付</th><th>時間</th><th>店舗</th><th>備考</th><th></th></tr></thead><tbody>' + r.exceptions.map(function (s, i) {
+        var exc = eList.length ? '<table class="tbl shiftlist"><thead><tr><th>ID</th><th>先生</th><th>種別</th><th>日付</th><th>時間</th><th>店舗</th><th>備考</th><th></th></tr></thead><tbody>' + eList.map(function (s, i) {
           return '<tr class="' + ge[i].cls + '"><td>' + esc(s.id) + '</td>' + tname(s, ge[i]) + '<td class="nowrap">' + kindTag(s.kind) + '</td><td class="nowrap">' + fmtD(s.date) + '</td><td class="nowrap">' + (s.start ? esc(s.start + '〜' + s.end) : '終日') + '</td><td class="nowrap">' + esc(s.store || 'どこでも') + '</td><td class="small">' + esc(s.note) + '</td>' +
             '<td class="actions"><button type="button" class="btn small sub edit" data-id="' + esc(s.id) + '">編集</button><button type="button" class="btn small danger del" data-id="' + esc(s.id) + '">削除</button></td></tr>';
         }).join('') + '</tbody></table>' : '<div class="muted" style="padding:8px">この月の休み・臨時出勤はありません</div>';
@@ -647,7 +656,7 @@
           xlsx('ビヨンド_シフト_' + month + '.xlsx', [{ name: '一面表示', rows: [['対象月', month], ['出力日時', fmtNow()], []].concat(grid) }, { name: '基本パターン', rows: base }, { name: '休み・臨時出勤', rows: exc }], 'シフト', r.base.length + r.exceptions.length, month);
         };
         // 2 つの一覧は横に並べず、縦に並べる（横に並べると列が狭く、「休み」「どこでも」が 2 行に折れた。2026-12-09）
-        $('#below').innerHTML = outside + '<div class="card"><h3 style="margin-top:0">基本パターン（毎週）</h3>' + base + '</div><div class="card"><h3 style="margin-top:0">この月の休み・臨時出勤</h3>' + exc + '</div>';
+        $('#below').innerHTML = outside + (narrow && !one ? '' : '<div class="card"><h3 style="margin-top:0">基本パターン（毎週）</h3>' + base + '</div><div class="card"><h3 style="margin-top:0">この月の休み・臨時出勤</h3>' + exc + '</div>');
         var all = r.base.concat(r.exceptions);
         $$('.edit', $('#below')).forEach(function (b) { b.onclick = function () { shiftDialog(all.find(function (s) { return s.id === b.dataset.id; }), load); }; });
         $$('.del', $('#below')).forEach(function (b) { b.onclick = function () {
@@ -658,7 +667,32 @@
         }; });
       });
     };
-    $('#newbase').onclick = function () { shiftDialog({ kind: '基本', teacherId: '' }, load); };
+    /** スマホ幅のシフト：上に大きいボタン 2 つ、先生を選ぶ、選んだ先生の 1 日ずつの行 */
+    var drawPhone = function (r, one, exByKey) {
+      var acts = '<div class="bigacts"><button type="button" class="btn spadd" data-kind="休み">お休みを入れる</button><button type="button" class="btn sub spadd" data-kind="臨時出勤">臨時出勤を入れる</button></div>';
+      if (!one) {
+        $('#grid').innerHTML = acts + '<h3>先生を選んで、出勤を見る・直す</h3><div class="pick-list">' + r.teachers.map(function (t) {
+          var n = r.days.filter(function (d) { return (r.cells[t.id + '|' + d.ymd] || []).length; }).length;
+          return '<button type="button" class="pick spt" data-t="' + esc(t.id) + '"><span class="pick-top"><b>' + esc(t.name) + '</b><span class="muted small">出勤 ' + n + ' 日 ›</span></span></button>';
+        }).join('') + '</div>';
+      } else {
+        var days = r.days.filter(function (d) { return d.ymd >= r.today; });
+        $('#grid').innerHTML = '<div class="ttd-head"><button type="button" class="btn sub small" id="spback">‹ 先生を選ぶ</button><b>' + esc(one.name) + '先生</b></div>' + acts +
+          '<div class="muted small" style="margin-bottom:6px">日を押すと、その日の休み・臨時出勤を入れたり直したりできます。毎週の出勤は、下の「基本パターン」で直します。</div>' +
+          (days.length ? '<div class="spdays">' + days.map(function (d) {
+            var k = one.id + '|' + d.ymd, ivs = r.cells[k] || [], ex = exByKey[k] || [], n = r.bookingCount[k] || 0;
+            var off = ex.some(function (e) { return e.kind === '休み'; }), plus = ex.some(function (e) { return e.kind === '臨時出勤'; });
+            return '<button type="button" class="spday' + (ivs.length ? '' : ' none') + (d.ymd === r.today ? ' today' : '') + '" data-d="' + d.ymd + '"><b class="' + (d.weekday === '土' ? 'sat' : d.weekday === '日' ? 'sun' : '') + '">' + fmtD(d.ymd) + '</b><span class="spiv">' +
+              (ivs.length ? ivs.map(function (iv) { return hm(iv.start) + '〜' + hm(iv.end) + ' <small>' + esc(iv.store || 'どこでも') + '</small>'; }).join('<br>') : '出勤なし') + '</span><span class="spmk">' + (off ? '<span class="tag red">休み</span>' : '') + (plus ? '<span class="tag green">臨時</span>' : '') + (n ? '<span class="small">予約 ' + n + '</span>' : '') + '</span></button>';
+          }).join('') + '</div>' : '<div class="muted">この月は、もう過ぎました</div>');
+      }
+      var pick = function (id) { S.shiftT = id; load(); window.scrollTo(0, 0); };
+      $$('.spt', $('#grid')).forEach(function (b) { b.onclick = function () { pick(b.dataset.t); }; });
+      if ($('#spback')) $('#spback').onclick = function () { pick(''); };
+      $$('.spday', $('#grid')).forEach(function (b) { b.onclick = function () { cellDialog(one.id, b.dataset.d, r, load); }; });
+      $$('.spadd', $('#grid')).forEach(function (b) { b.onclick = function () { shiftDialog({ kind: b.dataset.kind, teacherId: one ? one.id : '', date: r.today.substring(0, 7) === month ? r.today : month + '-01', allDay: b.dataset.kind === '休み' }, load); }; });
+    };
+    $('#newbase').onclick = function () { shiftDialog({ kind: '基本', teacherId: (isNarrow() && S.shiftT) || '' }, load); };
     $('#closure').onclick = function () { closureDialog(load); };
     $('#regen').onclick = function () {
       confirmBox('枠を作り直す', '全員の当月・翌月の枠を、シフトから作り直します（何かおかしいときの復旧用。ふだんはシフトを保存するたびに自動で作り直されます）。予約は消えません。', '作り直す').then(function (yes) {
@@ -748,7 +782,7 @@
           var list = (many || keepAny ? [[ANY, '指定なし（担当店舗のどこでも）']] : []).concat(me.stores.map(function (x) { return [x.name, x.name]; }));
           if (cur === ANY && !(many || keepAny)) cur = '';
           sel.innerHTML = opts(list, cur, function (x) { return x[1]; }, function (x) { return x[0]; }, '選んでください');
-          $('#wstoreHint', bg).textContent = many || keepAny ? '「指定なし」にすると、担当店舗（' + (t ? t.stores.join('・') : '') + '）のどこの生徒さんの予約も入ります。同じ日に教室をまたぐときの移動の時間は、店舗の組ごとの設定で空きます（画面にない設定です。変えるときは蒲澤へ）' : '店舗を選びます';
+          $('#wstoreHint', bg).textContent = many || keepAny ? '「指定なし」にすると、担当店舗（' + (t ? t.stores.join('・') : '') + '）のどこの生徒さんの予約も入ります。同じ日に教室をまたぐときの移動の時間は、「設定」の移動時間で空きます' : '店舗を選びます';
         };
         if ($('#wstore', bg)) { syncStore(); if (isNew) form.teacherId.onchange = syncStore; }
         $('.save', bg).onclick = function () {
@@ -772,8 +806,8 @@
     var q = S.query, me = S.me, t0 = today();
     var from = /^\d{4}-\d{2}-\d{2}$/.test(q.from || '') ? q.from : t0, nextM = addMonths(t0.substring(0, 7), 1), to = /^\d{4}-\d{2}-\d{2}$/.test(q.to || '') ? q.to : nextM + '-' + p2(lastDay(nextM));
     var v = shell('<h2>予約 <span class="sub">一覧・追加・日時変更・キャンセル・期限後欠席・回数を戻す・休講</span></h2>' +
-      '<div class="toolbar"><input type="search" id="bq" placeholder="生徒の氏名・フリガナ・生徒ID・予約ID" value="' + esc(q.q || '') + '" style="width:310px;max-width:100%">' +
-      '<label>期間</label><input type="date" id="from" value="' + from + '"> 〜 <input type="date" id="to" value="' + to + '">' +
+      '<div class="toolbar foldable"><input type="search" id="bq" class="keep" placeholder="生徒の氏名・フリガナ・生徒ID・予約ID" value="' + esc(q.q || '') + '" style="width:310px;max-width:100%">' + FOLD +
+      '<label>期間</label><input type="date" id="from" value="' + from + '"> <span>〜</span> <input type="date" id="to" value="' + to + '">' +
       '<select id="teacher"><option value="">先生：すべて</option>' + opts(me.teachers, q.teacherId || '', function (t) { return t.name; }, function (t) { return t.id; }) + '</select>' +
       '<select id="store"><option value="">店舗：すべて</option>' + opts(me.stores.map(function (s) { return s.name; }), q.store || '') + '</select>' +
       '<select id="state"><option value="">状態：すべて</option>' + opts(me.lists.states, q.state === undefined ? '予約中' : q.state) + '</select>' +
@@ -781,10 +815,10 @@
       '<select id="froute"><option value="">経路：すべて</option>' + opts([['生徒', '生徒さんが予約'], ['運営', '運営が入力'], ['固定枠自動', '固定（自動）']], q.route || '', function (x) { return x[1]; }, function (x) { return x[0]; }) + '</select>' +
       '<label class="small"><input type="checkbox" id="fonline"> オンラインだけ</label>' +
       // 先生が決まっていない予約だけ（2026-12-20）：代講・未定のダミーの先生に入っている予約。URL は unassigned=1
-      '<label class="small"><input type="checkbox" id="funa"' + (q.unassigned === '1' ? ' checked' : '') + '> 先生が決まっていない予約だけ</label>' +
-      (q.studentId ? '<span class="tag blue">生徒 ' + esc(q.studentId) + ' <a href="#bookings" style="margin-left:4px">×</a></span>' : '') +
-      '<button type="button" class="btn sub" id="search">表示</button><span class="grow"></span><button type="button" class="btn sub" id="xlsx">Excel に出す</button><button type="button" class="btn" id="add">＋ 予約を追加</button></div>' +
-      '<div id="bulkbar" class="row" style="display:none;margin-bottom:8px"><b><span id="selcount">0</span> 件を選択中</b><button type="button" class="btn small sub" id="bulk-cancel">まとめてキャンセル</button><button type="button" class="btn small sub" id="bulk-close">まとめて休講</button><span class="muted small">（キャンセルは期限を過ぎたものを外します。休講は期限を見ません）</span></div><div id="list" class="loading">読み込み中…</div>');
+      '<label class="small' + (q.unassigned === '1' ? ' keep' : '') + '"><input type="checkbox" id="funa"' + (q.unassigned === '1' ? ' checked' : '') + '> 先生が決まっていない予約だけ</label>' +
+      (q.studentId ? '<span class="tag blue keep">生徒 ' + esc(q.studentId) + ' <a href="#bookings" style="margin-left:4px">×</a></span>' : '') +
+      '<button type="button" class="btn sub" id="search">表示</button><span class="grow"></span><button type="button" class="btn sub" id="xlsx">Excel に出す</button><button type="button" class="btn keep" id="add">＋ 予約を追加</button></div>' +
+      '<div id="bulkbar" class="row" style="display:none;margin-bottom:8px"><b><span id="selcount">0</span> 件を選択中</b><button type="button" class="btn small sub" id="bulk-cancel">まとめてキャンセル</button><button type="button" class="btn small sub" id="bulk-close">まとめて休講</button><span class="muted small">（キャンセルは期限を過ぎたものを外します。休講は期限を見ません）</span></div><div id="list" class="loading l-bk">読み込み中…</div>');
     var last = [], preselect = (q.select || '').split(',').filter(Boolean), loadSeq = 0, bqTimer = 0;
     var selected = function () { return $$('.sel:checked', $('#list')).map(function (c) { return c.value; }); };
     var syncBar = function () { var n = selected().length; $('#bulkbar').style.display = n ? '' : 'none'; $('#selcount').textContent = n; };
@@ -795,13 +829,15 @@
         if (!v.isConnected || seq !== loadSeq) return;   // 検索の文字を打っている間に前の応答があとから届いても、描かない
         if (!r.ok) { $('#list').innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
         last = r.bookings;
-        $('#list').innerHTML = bookingTable(r.bookings, { empty: '該当する予約はありません', select: true, actions: function (b) {
-          return bookingActs(b).map(function (x) { return '<button type="button" class="btn small sub act" data-act="' + x[0] + '" data-id="' + esc(b.id) + '">' + x[1] + '</button>'; }).join('');
+        // スマホ幅：見出しの行がないので「全部選ぶ」を上に出し、行のボタンは「この予約を操作する」1 つ（予約の窓に全部のボタンがある）
+        $('#list').innerHTML = (r.bookings.length ? '<label class="sp-only spall"><input type="checkbox" id="selall2"> 出ている予約を全部選ぶ（まとめて休講・まとめてキャンセル）</label>' : '') + bookingTable(r.bookings, { empty: '該当する予約はありません', select: true, actions: function (b) {
+          return (bookingActs(b).length ? '<button type="button" class="btn sub sp-only bopen" data-id="' + esc(b.id) + '">この予約を操作する</button>' : '') + bookingActs(b).map(function (x) { return '<button type="button" class="btn small sub act" data-act="' + x[0] + '" data-id="' + esc(b.id) + '">' + x[1] + '</button>'; }).join('');
         } }) + '<div class="muted small" style="padding:6px">' + r.bookings.length + ' 件</div>';
         $$('.act', $('#list')).forEach(function (btn) { btn.onclick = function () { bookingAction(btn.dataset.act, r.bookings.find(function (b) { return b.id === btn.dataset.id; }), load); }; });
+        $$('.bopen', $('#list')).forEach(function (btn) { btn.onclick = function () { bookingDialog(r.bookings.find(function (b) { return b.id === btn.dataset.id; }), load); }; });
         $$('.sel', $('#list')).forEach(function (c) { if (preselect.indexOf(c.value) >= 0) c.checked = true; c.onchange = syncBar; });
         preselect = [];
-        if ($('#selall')) $('#selall').onchange = function () { $$('.sel', $('#list')).forEach(function (c) { c.checked = $('#selall').checked; }); syncBar(); };
+        ['#selall', '#selall2'].forEach(function (k) { var a = $(k); if (a) a.onchange = function () { $$('.sel', $('#list')).forEach(function (c) { c.checked = a.checked; }); syncBar(); }; });
         syncBar();
       });
     };
@@ -1536,7 +1572,7 @@
             busy(b, false); if (!x.ok) { toast(x.error, 'err'); return; }
             var link = (CFG.liffUrl || '') + '?staff=' + x.code;
             openModal({ title: '自分の LINE を紐付ける', size: 'narrow', sticky: true,
-              body: '<ol style="margin:0 0 8px 18px;padding:0;line-height:1.8"><li>スマホの LINE で、スクールの公式アカウント（設定の「運営通知_送信元」のもの）を<b>友だち追加</b>しておく</li><li>下のリンクを、<b>自分の LINE で開く</b>（リンクをコピーして、自分だけのトーク〔Keep メモ〕などに貼って押す。または右のパソコンから自分の LINE に送る）</li><li>「○○ さんの LINE として紐付けました」と出れば完了。この表に「紐付け済み」と出ます</li></ol>' +
+              body: '<ol style="margin:0 0 8px 18px;padding:0;line-height:1.8"><li>LINE で、スクールの公式アカウント（設定の「運営通知_送信元」のもの）を<b>友だち追加</b>しておく</li><li><b>自分のスマホで</b>、下の「LINE で開いて紐付ける」を押す（パソコンのときは、リンクをコピーして自分だけのトーク〔Keep メモ〕に貼り、スマホの LINE で押す）</li><li>「○○ さんの LINE として紐付けました」と出れば完了。この表に「紐付け済み」と出ます</li></ol><a class="btn" style="display:block;text-align:center;margin:10px 0" href="' + esc(link) + '" target="_blank" rel="noopener">LINE で開いて紐付ける</a>' +
                 '<div class="field"><label>リンク（10分有効。合言葉 ' + esc(x.code) + '）</label><input type="text" id="llink" value="' + esc(link) + '" readonly onclick="this.select()"></div><button type="button" class="btn sub" id="lcopy">リンクをコピー</button><div class="muted small" style="margin-top:8px">このリンクは本人の LINE で開いてください（開いた LINE が紐付きます）。10分を過ぎたら、もう一度「LINE を紐付ける」から出し直します。</div>',
               onOpen: function (bg) { $('#lcopy', bg).onclick = function () { var el = $('#llink', bg); el.select(); try { navigator.clipboard.writeText(el.value); toast('コピーしました'); } catch (e) { document.execCommand('copy'); toast('コピーしました'); } }; } });
           });
@@ -1562,9 +1598,18 @@
       var name = String(sh.name || 'Sheet').replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31) || 'Sheet'; var base = name, k = 2; while (used[name]) { name = (base.slice(0, 28) + '(' + k + ')'); k++; } used[name] = true;
       XLSX.utils.book_append_sheet(wb, ws, name);
     });
-    XLSX.writeFile(wb, filename);
-    api('export.log', { kind: logKind, count: count, note: note || '' });
-    toast(filename + ' を出しました');
+    var done = function () { api('export.log', { kind: logKind, count: count, note: note || '' }); toast(filename + ' を出しました'); };
+    // スマホ幅：共有の窓を出す（LINE で送る・「ファイル」に保存する、を選べる）。使えないブラウザでは、これまでどおりダウンロード
+    if (isNarrow() && navigator.canShare && window.File) {
+      try {
+        var file = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], filename, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file] }).then(done, function (e) { if (e && e.name === 'AbortError') return; XLSX.writeFile(wb, filename); done(); });
+          return;
+        }
+      } catch (e) { /* 下のダウンロードへ */ }
+    }
+    XLSX.writeFile(wb, filename); done();
   }
   function shrinkImage(file, max) {
     return new Promise(function (resolve, reject) {
