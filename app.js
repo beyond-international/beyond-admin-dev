@@ -562,7 +562,7 @@
       $('#list').innerHTML = '<table class="tbl"><thead><tr><th></th><th>先生ID</th><th>名前</th><th>担当店舗</th><th>対応コース</th><th>Google アカウント</th><th>色</th><th>ひとこと</th><th>カレンダー</th><th>状態</th></tr></thead><tbody>' +
         S.me.teachers.filter(function (t) { return t.active || $('#offt').checked; }).map(function (t) {
           return '<tr class="click ' + (t.active ? '' : 'dim') + '" data-id="' + esc(t.id) + '"><td>' + thumb(t) + '</td><td>' + esc(t.id) + '</td><td class="nowrap">' + esc(t.name) + '</td><td>' + esc(t.stores.join('、')) + '</td><td>' + esc(t.courses.join('、')) + '</td><td class="small">' + esc(t.googleAccount) + '</td><td>' + esc(t.color) + '</td><td class="small">' + esc(t.message) + '</td>' +
-            '<td>' + (t.hasCalendar ? '作成済' : '<span class="tag yellow">未作成</span>') + '</td><td class="nowrap">' + (t.active ? '有効' : '無効') + (t.noSelf ? ' <span class="tag" title="生徒さんの画面に出さない（予約は事務が入れる先生）">画面に出さない</span>' : '') + (t.selfEarly ? ' <span class="tag" title="午前も、生徒さんの画面から予約できる（2026-12-21）">午前も</span>' : '') + '</td></tr>';
+            '<td>' + (t.hasCalendar ? '作成済' : '<span class="tag yellow">未作成</span>') + '</td><td class="nowrap">' + (t.active ? '有効' : '無効') + (t.noSelf ? ' <span class="tag" title="生徒さんの画面に出さない（予約は事務が入れる先生）">画面に出さない</span>' : '') + (t.selfEarly ? ' <span class="tag" title="午前も、生徒さんの画面から予約できる（2026-12-21）">午前も</span>' : '') + (t.travelMinutes !== null && t.travelMinutes !== undefined ? ' <span class="tag" title="教室の間の移動時間（この先生だけ。2026-12-31）">移動 ' + t.travelMinutes + ' 分</span>' : '') + '</td></tr>';
         }).join('') + '</tbody></table>';
       $$('tr.click', $('#list')).forEach(function (tr) { tr.onclick = function () { teacherDialog(tr.dataset.id, reload); }; });
     };
@@ -591,6 +591,8 @@
         '<div class="field full"><label><input type="checkbox" id="noSelf"' + (t.noSelf ? ' checked' : '') + '> 生徒さんの画面に出さない（予約は事務が入れる先生）</label><div class="hint">生徒さんの「先生を選ぶ」・空き状況・候補に出ず、生徒さんからの予約・振替の行き先にもなりません。固定のレッスンの自動予約、運営の画面からの予約、生徒さんがご自分の予約を見る・キャンセル・ほかの先生へ振替することは、これまでどおりです</div></div>' +
         // 午前も、生徒さんの画面から予約できる（2026-12-21 社長：Sergio 先生・Pascale 先生）
         '<div class="field full"><label><input type="checkbox" id="selfEarly"' + (t.selfEarly ? ' checked' : '') + '> 午前も、生徒さんの画面から予約できる</label><div class="hint">生徒さんが画面から予約できる時間（平日 13:00〜）より前の、この先生の出勤時間も、生徒さんの画面に出します。日曜と、終わりの時刻は変わりません。</div></div>' +
+        // 先生ごとの、教室の間の移動時間（2026-12-31 社長。空＝設定のとおり）
+        '<div class="field"><label>教室の間の移動時間（分）</label><input type="number" name="travelMinutes" min="0" max="240" inputmode="numeric" placeholder="空＝設定のとおり" value="' + esc(t.travelMinutes) + '"><div class="hint">この先生だけの分数です。空なら「設定」の分数（全員と同じ）。短くすると、生徒さんの画面にも、その短い移動で入る時刻が出ます</div></div>' +
         '<div class="field full"><label>ひとこと（生徒の先生選択画面に出ます）</label><input type="text" name="message" value="' + esc(t.message) + '"></div></form>' +
         (id ? '<div class="readonly-box" style="margin-top:10px"><span>先生ID <b>' + esc(t.id) + '</b></span><span>カレンダー <b>' + (t.hasCalendar ? '作成済' : '未作成') + '</b></span></div>' +
           '<h3>写真（生徒の先生選択画面に出ます）</h3><div class="photo-box"><div id="pv">' + thumb(t) + '</div><div><input type="file" id="pfile" accept="image/*"><div class="hint">選ぶと長辺 300px に縮めて登録します。正方形に近い写真がきれいに出ます</div>' + (S.photos && S.photos[t.id] ? '<button type="button" class="btn small danger" id="pdel" style="margin-top:6px">写真を消す</button>' : '') + '</div></div>' : ''),
@@ -606,7 +608,7 @@
         $('.save', bg).onclick = function () {
           var d = formData($('#tf', bg)); if (id) d.teacherId = id; d.active = d.active === 'true'; d.noSelf = $('#noSelf', bg).checked; d.selfEarly = $('#selfEarly', bg).checked;
           busy($('.save', bg), true);
-          api('teachers.save', d).then(function (r) { busy($('.save', bg), false); if (!r.ok) { showMsg(bg, r.error, 'err'); return; } toast(r.message); close(); if (onDone) onDone(); });
+          api('teachers.save', d).then(function (r) { busy($('.save', bg), false); if (!r.ok) { showMsg(bg, r.error, 'err'); return; } close(); if (r.message.indexOf('※') >= 0) openModal({ title: '保存しました', size: 'narrow', body: '<div style="white-space:pre-wrap">' + esc(r.message) + '</div>' }); else toast(r.message); if (onDone) onDone(); });
         };
       } });
   }
