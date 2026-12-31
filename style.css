@@ -393,6 +393,17 @@ a.homelink { display: block; text-decoration: none; font-size: 15px; }
 .tt-bk.dummy, .ttd-it.dummy { outline: 2px dashed #e08a2e; outline-offset: -2px; }
 .ttm-bar i.bk.dummy { outline: 1px dashed #e08a2e; }
 
+/* 固定を休む日（2026-12-31。screen-admin.md 19章）。スマホ幅でも、日付・印・メモ・ボタンが横にはみ出さない */
+.skips { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.skiprow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.skiprow .sktext { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.skiprow .sknote { display: block; font-size: 13px; color: var(--muted); }
+.skiprow .btn { flex: none; min-height: 44px; }
+.skips .skadd { width: 100%; max-width: 320px; min-height: 48px; margin-top: 6px; }
+.skopt { display: flex !important; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; margin: 0 0 8px !important; border: 1px solid #c9d1d9; border-radius: 10px; font-size: 15px !important; color: var(--ink) !important; cursor: pointer; }
+.skopt:has(input:checked) { background: var(--blue-light); border-color: var(--blue); }
+.skopt small { display: block; font-size: 13px; color: var(--muted); }
+
 /* 全部のページをスマホだけで（2026-12-30。screen-admin.md 17章）。字は 16px（iPhone は 16px より小さい欄を押すと画面が勝手に拡大する）、押す所は高さ 44px */
 .sp-only, .foldbtn { display: none; }
 @media (max-width: 640px) {
