@@ -385,6 +385,7 @@ table.tbl.shiftlist tbody tr:hover td.tn.cont { color: var(--muted); }
 .dwork { font-size: 15px; margin-bottom: 8px; }
 .times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .tbtn { min-height: 48px; font-size: 17px; font-weight: 700; background: #fff; border: 1px solid var(--blue); color: var(--blue); border-radius: 8px; cursor: pointer; }
+.storepick { display: grid; gap: 8px; }   /* 教室を変える（2027-01-02）：店舗を縦に */
 .tbtn:hover, .tbtn:active { background: var(--blue-light); }
 .tbtn.cur, .tbtn:disabled { background: var(--blue-light); color: #555; cursor: default; }   /* 長さを変える：今の長さ（2026-12-22） */
 #dother { min-height: 44px; font-size: 16px; }
